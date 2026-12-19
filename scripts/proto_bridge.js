@@ -132,14 +132,14 @@
   // are deliberately absent: they neither reach another account nor spend a
   // server-side quota.
   const WRITE_ACTIONS = new Set([
-    'send_message', 'upload_group_file', 'recall',
+    'send_message', 'upload_group_file', 'upload_private_file', 'set_self_avatar', 'recall',
     'set_group_ban', 'set_group_whole_ban', 'set_group_kick', 'set_group_admin',
     'set_group_card', 'set_group_name', 'set_group_special_title',
     'set_group_leave', 'set_group_remark',
     'handle_group_request', 'handle_friend_request',
     'set_friend_remark', 'delete_friend',
     'send_group_notice', 'delete_group_notice',
-    'set_msg_reaction', 'set_essence', 'forward_message', 'send_like',
+    'set_msg_reaction', 'set_essence', 'forward_message', 'send_merged_forward', 'send_like', 'send_nudge',
     'delete_group_file', 'create_group_folder', 'delete_group_folder',
     'rename_group_folder', 'move_group_file'
   ]);
@@ -280,7 +280,8 @@
     writeState.total++;
   }
 
-  const messageCache = new Map();       // msgId -> normalised event
+  const messageCache = new Map((state.messageHandoff || []).map(event => [String(event.message_id), event]));
+  delete state.messageHandoff; // bounded handoff across a bridge code reload; no replay to clients
   const emittedOutgoing = new Set();    // msgId already reported
   const emittedRecall = new Set();
   const emittedMembership = new Set();  // gray-tip "someone joined / left" msgIds
@@ -293,6 +294,9 @@
   // not the QQ number, so remember the destination of each send by its client id
   // and fill the missing peer fields on the outgoing echo. Without this a Satori
   // `send` event addressed the channel as "0".
+  const forwardResources = new Map(state.forwardResourceHandoff || []); // resId -> seen native message id
+  delete state.forwardResourceHandoff;
+  const mergedForwardLocks = new Map();
   const sentPeers = new Map();          // clientId -> {is_group, peer_uin, peer_name}
   const stagedFallbackTimers = new Set(); // late cleanups of staged copies
   let selfPromise = null;
@@ -754,10 +758,11 @@
     const te = el.textElement || {};
     const content = text(te.content);
     const atType = Number(te.atType || 0);
-    const atUin = emptyId(te.atUin) ? '' : text(te.atUin);
+    const rawUin = te.atUid || te.atUin;
+    const atUin = emptyId(rawUin) ? '' : text(rawUin);
     const atUid = emptyId(te.atNtUid) ? '' : text(te.atNtUid);
     if (atType !== 0 || atUin || atUid) {
-      const all = atType === 2 || atUin === 'all' || atUid === 'all';
+      const all = atType === 1;
       const name = content.replace(/^@\s*/, '') || (all ? '全体成员' : atUin || atUid);
       return { type: 'at', data: { qq: all ? 'all' : (atUin || atUid), uid: atUid, name: name } };
     }
@@ -790,7 +795,7 @@
         const file = el.fileElement || {};
         return { type: 'file', data: {
           name: text(file.fileName), size: Number(file.fileSize) || 0,
-          md5: text(file.fileMd5 || file.file10MMd5), file_uuid: text(file.fileUuid)
+          md5: text(file.fileMd5 || file.file10MMd5), file_uuid: text(file.fileUuid), path:text(file.filePath), element_id:text(el.elementId)
         } };
       }
       case 4: {
@@ -817,11 +822,20 @@
       case 7: {
         const reply = el.replyElement || {};
         return { type: 'reply', data: {
-          id: text(reply.replyMsgId), sender_uin: text(reply.senderUin), text: text(reply.sourceMsgText)
+          id: text(reply.replayMsgId && reply.replayMsgId !== '0' ? reply.replayMsgId : (reply.sourceMsgIdInRecords || reply.replyMsgId)),
+          sequence: text(reply.replayMsgSeq),
+          sender_uin: text(reply.senderUid || reply.senderUin), sender_uid: text(reply.senderUidStr), text: text(reply.sourceMsgText)
         } };
       }
-      case 10:
-        return { type: 'json', data: { text: text((el.arkElement || {}).bytesData).slice(0, 500) } };
+      case 10: {
+        const value = text((el.arkElement || {}).bytesData);
+        try { const ark = JSON.parse(value);
+          if (ark.app === 'com.tencent.multimsg' && ark.meta?.detail?.resid) {
+            return {type:'forward',data:{id:text(ark.meta.detail.resid)}};
+          }
+        } catch (_) {}
+        return { type: 'json', data: { text: value.slice(0, 500) } };
+      }
       case 11: {
         const mface = el.marketFaceElement || {};
         return { type: 'mface', data: {
@@ -938,11 +952,25 @@
     return event;
   }
 
+  const nudgeSeen = new Set();
+  function handleNudge(raw) {
+    const helper=req(path.join(path.dirname(setting('media_key_module')),'native-notice.js'));
+    const notice=helper.parseNudge(raw);if(!notice)return false;
+    if(nudgeSeen.has(notice.native_id))return true;nudgeSeen.add(notice.native_id);trimSet(nudgeSeen,500);
+    const self=currentSelf();
+    Promise.all([notice.operator_uin||uinByUid(notice.operator_uid),notice.target_uin||uinByUid(notice.target_uid)]).then(([user,target])=>{
+      if(!Number(user)||!Number(target)){appendLog('nudge notice identity could not be resolved');return;}
+      emit({...notice,self_id:self.uin,user_id:Number(user),target_id:Number(target)});
+    }).catch(()=>appendLog('nudge notice identity lookup failed'));
+    return true;
+  }
+
   function handleIncoming(raw) {
     try {
       // A revoke tip can arrive on this callback instead of the info-list one,
       // depending on whether that chat is open. It is a notice, not a message.
       if (handleRecall(raw)) return;
+      if (handleNudge(raw)) return;
       // Same for "someone joined / left": its own event, not a blank message.
       if (handleMembershipTip(raw)) return;
       const self = currentSelf();
@@ -962,6 +990,7 @@
       // Our own recall shows up as a gray tip that the kernel also reports as
       // an added message; emit it as the notice, never as an empty message.
       if (handleRecall(raw)) return;
+      if (handleNudge(raw)) return;
       const event = normalizeRaw(raw, 'outgoing');
       if (!event.message_id) return;
       // Fill the destination the kernel did not report (see sentPeers).
@@ -987,7 +1016,7 @@
         clearTimeout(pending.timer);
         pending.resolve({ msgId: event.message_id, msgTime: event.time });
       }
-      if (emittedOutgoing.has(event.message_id)) return;
+      if (emittedOutgoing.has(event.message_id)) {cacheEvent(event);return;}
       emittedOutgoing.add(event.message_id);
       while (emittedOutgoing.size > 1000) {
         const oldest = emittedOutgoing.values().next().value;
@@ -1056,8 +1085,10 @@
       const tip = elements.map(el => el && el.grayTipElement).find(t => t && t.groupElement);
       if (!tip) return false;
       const group = tip.groupElement || {};
-      const action = MEMBERSHIP_TIP.get(Number(group.type) || 0);
+      let action = MEMBERSHIP_TIP.get(Number(group.type) || 0);
       if (!action) return false;
+      if(action==='quit'&&group.adminUid&&text(group.adminUid)!==text(group.memberUid))action='kick';
+      if(action==='add'&&[5,6,7].includes(Number(group.memberAdd&&group.memberAdd.showType)))action='invite';
       const key = text(raw.msgId);
       if (key) {
         if (emittedMembership.has(key)) return true;
@@ -1074,7 +1105,7 @@
         self_id: currentSelf().uin,
         chat_type: 2,
         is_group: true,
-        group_id: Number(raw.peerUin || 0) || 0,
+        group_id: Number(raw.peerUin || raw.peerUid || 0) || 0,
         group_name: text(group.groupName),
         user_uid: memberUid,
         user_nick: text(group.memberNick),
@@ -1082,13 +1113,8 @@
         operator_nick: text(group.adminNick)
       };
       // emit() owns counters.event, so this path does not touch it
-      Promise.all([uinByUid(memberUid), uinByUid(operatorUid)])
-        .then(([userUin, operatorUin]) => emit({
-          ...base,
-          user_uin: userUin || 0,
-          operator_uin: operatorUin || 0
-        }))
-        .catch(() => emit(base));
+      membershipDelivery.deliver({...base,notice_id:'tip:'+key})
+        .catch(error=>appendLog('membership delivery: '+error.message));
       return true;
     } catch (e) {
       appendLog('membership tip: ' + (e && e.stack || e));
@@ -1115,6 +1141,7 @@
         for (const msg of list) {
           if (!msg) continue;
           if (handleRecall(msg)) continue;
+          if (handleMembershipTip(msg)) continue;
           // Confirm a send initiated through send_message.
           const id = text(msg.guildId);
           const pending = pendingSends.get(id);
@@ -1452,6 +1479,18 @@
   // neither an event nor an option here.
   const REQUEST_NOTIFY_TYPES = new Set([1, 5, 7]);
 
+  const membershipHelper=req(path.join(path.dirname(setting('media_key_module')),'native-membership.js'));
+  const membershipDelivery=new membershipHelper.MembershipDelivery({
+    resolve:uinByUid,emit:emit,invalidate:groupId=>memberCache.delete(text(groupId))
+  });
+
+  function handleSystemMembership(item){
+    const event=membershipHelper.systemMembership(item,currentSelf());
+    if(!event)return false;
+    membershipDelivery.deliver(event).catch(error=>appendLog('system membership: '+error.message));
+    return true;
+  }
+
   function trimSet(set, max) {
     while (set.size > max) {
       const oldest = set.values().next().value;
@@ -1466,6 +1505,7 @@
       const fresh = [];
       for (const entry of list) {
         const item = entry && entry.notify || entry;
+        if(handleSystemMembership(item))continue;
         // GroupNotifyMsgStatus 1 is "unhandled"; everything else is a state
         // change of a request already reported (or one we handled ourselves).
         if (!item || Number(item.status) !== 1) continue;
@@ -1658,7 +1698,7 @@
     if (!raw) throw new Error(label + ' is required');
     if (/^(https?:|base64:|data:)/i.test(raw)) {
       throw new Error(label + ' must be a path on this machine; ' +
-        'this endpoint neither downloads nor uploads media');
+        'the endpoint must resolve remote sources before calling the native bridge');
     }
     const full = path.resolve(raw);
     if (!fs.existsSync(full)) throw new Error(label + ' does not exist: ' + full);
@@ -1834,6 +1874,7 @@
     const id = text(uid);
     if (!id) return 0;
     if (/^\d+$/.test(id)) return Number(id) || 0;
+    const me=currentSelf();if(id===text(me.uid))return Number(me.uin)||0;
     const friend = (friendsCache || []).find(item => text(item.uid) === id);
     if (friend) return Number(friend.uin) || 0;
     try {
@@ -1861,6 +1902,7 @@
       kind: 'file',
       group_id: Number(item && item.peerId || 0) || 0,
       file_id: text(info && info.fileId),
+      file_model_id: text(info && info.fileModelId),
       file_name: text(info && info.fileName),
       busid: Number(info && info.busId || 0) || 0,
       file_size: Number(info && info.fileSize || 0) || 0,
@@ -2585,15 +2627,23 @@
       } else if (type === 'at') {
         const targetUin = text(data.qq);
         const targetUid = text(data.uid);
-        if (!targetUid && !targetUin) continue;
+        if (!targetUid && !targetUin) throw new Error('mention target is required');
+        const all = targetUin === 'all';
+        if (!all && !/^[1-9]\d*$/.test(targetUin) && !/^u_/.test(targetUid)) {
+          throw new Error('invalid mention target');
+        }
+        // QQ NT: 1 = everyone, 2 = one member, 0 = plain text.
+        // Never put a QQ number into the native UID field. If lookup failed,
+        // retain visible text without emitting a native mention notification.
+        const resolved = !all && /^u_/.test(targetUid);
         result.push({
           elementType: 1, elementId: '',
           textElement: {
             content: '@' + (text(data.name) || targetUin || targetUid),
-            atType: targetUin === 'all' ? 2 : 1,
-            atUid: targetUin === 'all' ? 'all' : targetUin,
+            atType: all ? 1 : (resolved ? 2 : 0),
+            atUid: all ? 'all' : (resolved ? targetUin : ''),
             atTinyId: '',
-            atNtUid: targetUid || targetUin
+            atNtUid: all ? 'all' : (resolved ? targetUid : '')
           }
         });
       } else if (type === 'image') {
@@ -2625,8 +2675,8 @@
           replyElement: {
             replayMsgSeq: text(quoted.sequence),
             replayMsgId: text(quoted.message_id),
-            senderUin: Number(quoted.sender && quoted.sender.uin) || 0,
-            senderUinStr: text(quoted.sender && quoted.sender.uin),
+            senderUid: text(quoted.sender && quoted.sender.uin),
+            senderUidStr: text(quoted.sender && quoted.sender.uid),
             replyMsgClientSeq: text(quoted.client_seq),
             _replyMsgPeer: peer
           }
@@ -2934,8 +2984,8 @@
   //   * nothing reads the message database - a message is addressed with the
   //     sequence/random the live kernel event carried into messageCache, so
   //     only messages seen since injection are reachable;
-  //   * nothing uploads media, so every capability behind Highway stays
-  //     unimplemented and says so.
+  //   * media uploads and downloads use native QQ services; unverified
+  //     native capabilities return explicit errors.
   // ---------------------------------------------------------------------------
 
   // Some methods changed name or service between QQ builds; walk the
@@ -3006,10 +3056,73 @@
     return peerOf(1, uid);
   }
 
+  const groupFileIndex=state.groupFileIndex||(state.groupFileIndex=new Map());
+  const groupFileSerial=req(path.join(path.dirname(setting('media_key_module')),'native-file.js')).serialExecutor();
   const actions = {
     ping: async () => ({ pong: true, time: Date.now() }),
     status: async () => status(),
     get_self: async () => ensureSelf(),
+    get_message_images: async (params) => {
+      const event = cachedMessage(params.message_id, 'get_message_images');
+      const helperPath = path.join(path.dirname(setting('media_key_module')), 'native-image.js');
+      const helper = req(helperPath);
+      return { images: await helper.fetchNativeImages(getSessionService('getMsgService'), event) };
+    },
+    send_nudge: async params => {
+      const peer=await destPeer(params);
+      const helper=req(path.join(path.dirname(setting('media_key_module')),'native-nudge.js'));
+      return helper.sendNativeNudge(getSessionService('getMsgService'),peer,params,await ensureSelf());
+    },
+    get_message_like: async params => {
+      const helper=req(path.join(path.dirname(setting('media_key_module')),'native-reaction.js'));
+      return helper.getNativeReactionLikes(getSessionService('getMsgService'),cachedMessage(params.message_id,'get_message_like'),params);
+    },
+    set_self_avatar: async params => {
+      const file=requireLocalFile(text(params.file),'avatar');
+      checkResult(await nativeCall('getProfileService','setHeader',[file]),'setHeader');return {};
+    },
+    get_vip_info: async params => {
+      const uid=await uidByUin(params.user_id);if(!uid)throw new Error('cannot resolve user');
+      const values=await nativeCall('getProfileService','getVasInfo',['qqproto',[uid]]);const info=mapGet(values,uid);if(!info)throw new Error('VIP profile unavailable');
+      return {user_id:Number(params.user_id),vip:!!info.vipFlag,svip:!!info.svipFlag,year_vip:!!info.yearVipFlag,vip_level:Number(info.vipLevel)||0,native:info};
+    },
+    get_online_clients: async () => {
+      const waiter=waitKernelEvent('msg.onLineDev',args=>Array.isArray(args[0]),8000);
+      try {
+        checkResult(await nativeCall('getMsgService','getOnLineDev',[]),'getOnLineDev');
+        const args=await waiter;if(!args)throw new Error('online device callback timed out');
+        return {clients:args[0].map(c=>({app_id:Number(c.instanceId)||0,device_kind:Number(c.clientType)||0,device_name:'',native_client_type:Number(c.clientType)||0}))};
+      }finally{waiter.cancel();}
+    },
+    get_recent_contacts: async params => {
+      const result=checkResult(await nativeCall('getRecentContactService','getRecentContactListSnapShot',[Math.max(1,Math.min(Number(params.count)||50,100))]),'getRecentContactListSnapShot');
+      if(Number(result.info?.errCode)!==0)throw new Error('recent contacts failed: '+result.info?.errCode);
+      return {contacts:(result.info?.changedList||[]).map(c=>({chat_type:Number(c.chatType),user_id:Number(c.peerUin)||0,group_id:Number(c.chatType)===2?Number(c.peerUid)||0:0,uid:text(c.peerUid),nickname:text(c.peerName||c.remark),last_time:Number(c.msgTime)||0,last_message_id:text(c.msgId)}))};
+    },
+    get_collection_list: async params => {
+      const result=checkResult(await nativeCall('getCollectionService','getCollectionItemList',[{category:0,groupId:0,forceSync:false,forceFromDb:false,timeStamp:text(params.timestamp||'0'),count:Math.max(1,Math.min(Number(params.count)||20,100)),searchDown:true}]),'getCollectionItemList');
+      return {items:result.collectionSearchList?.collectionItemList||[],has_more:!!result.collectionSearchList?.hasMore,next_timestamp:text(result.collectionSearchList?.bottomTimeStamp)};
+    },
+    get_essence_list: async params => {
+      const code=groupCodeOf(params.group_id);
+      const result=await nativeCall('getGroupService','fetchGroupEssenceListV2',[{groupCode:code,pageStart:Number(params.page_start)||0,pageLimit:Math.max(1,Math.min(Number(params.page_limit)||50,100))}]);
+      if(Number(result?.errCode)!==0)throw new Error('fetchGroupEssenceListV2 failed: '+result?.errCode+' '+text(result?.errMsg));
+      return {items:result.result?.list||[],is_end:!!result.result?.isEnd};
+    },
+    get_group_honor_info: async params => {
+      const code=groupCodeOf(params.group_id);
+      const result=await nativeCall('getGroupService','getGroupHonorList',[{groupCode:[Number(code)]}]);
+      if(Number(result?.errCode)!==0)throw new Error('getGroupHonorList failed: '+result?.errCode+' '+text(result?.errMsg));
+      throw new Error('QQ native honor data describes member badges, not the requested honor leaderboard; web leaderboard login is unavailable on this build');
+    },
+    get_media_rkeys: async () => {
+      const helperPath = setting('media_key_module');
+      if (!helperPath) throw new Error('media-key helper is not configured by this host');
+      const helper = req(helperPath);
+      const service = getSessionService('getMSFService');
+      const self = await ensureSelf();
+      return helper.fetchKernelRkeys(service, self.uin);
+    },
     get_friends: async (params) => ({ friends: await getFriends(!!params.force) }),
     get_groups: async (params) => ({ groups: await getGroups(!!params.force) }),
     get_group_members: async (params) => ({
@@ -3091,6 +3204,22 @@
       throw new Error('mode must be status, set or reset');
     },
     send_message: async (params) => sendMessage(params),
+    upload_private_file: async (params) => {
+      const local=requireLocalFile(text(params.file),'file');
+      const info=fileInfoOf(local,text(params.name));
+      const value=await sendMessage({scene:'private',user_id:params.user_id,peer_uid:params.peer_uid,elements:[{type:'file',data:{file:local,name:info.fileName}}]});
+      return {file_id:text(value.upload?.file_id),message_id:value.message_id,file_name:info.fileName,file_size:info.size,to:value.peer};
+    },
+    get_file: async (params) => {
+      const helper=req(path.join(path.dirname(setting('media_key_module')),'native-file.js'));
+      try{return await helper.fetchNativeFile(getSessionService('getMsgService'),[...messageCache.values()],params);}catch(error){
+        if(!params.group_id||!/unknown message file/.test(error.message))throw error;
+        const code=groupCodeOf(params.group_id),id=text(params.file_id);let info=groupFileIndex.get(code+':'+id);
+        if(!info){await actions.get_group_files({group_id:code,folder_id:text(params.folder_id)||'/',count:100});info=groupFileIndex.get(code+':'+id);}
+        if(!info)throw new Error('group file not in the listed folder; list its folder before downloading');
+        return helper.downloadNativeGroupFile(getSessionService('getRichMediaService'),getSessionService('getMsgService'),info,code);
+      }
+    },
     upload_group_file: async (params) => {
       const code = groupCodeOf(params.group_id);
       const local = requireLocalFile(text(params.file || params.path), 'file');
@@ -3117,9 +3246,16 @@
       };
     },
     recall: async (params) => recallMessage(params),
-    get_cached_message: async (params) => ({
-      message: messageCache.get(text(params.message_id)) || null
-    }),
+    get_cached_message: async (params) => {
+      let event=messageCache.get(text(params.message_id));
+      if(!event){
+        const helper=req(path.join(path.dirname(setting('media_key_module')),'native-message.js'));
+        const replyRoots=Array.from(messageCache.values()).reverse().filter(e=>(e.elements||[]).some(el=>el.type==='reply'&&text(el.data&&el.data.id)===text(params.message_id))).slice(0,8).map(e=>({message_id:e.message_id,chat_type:e.chat_type,peer_uid:e.peer_uid}));
+        const raw=await helper.readNativeMessage(getSessionService('getMsgService'),Object.assign({},params,{reply_roots:(params.reply_roots||[]).concat(replyRoots)}));
+        if(raw){event=normalizeRaw(raw,Number(raw.senderUin)===Number(currentSelf().uin)?'outgoing':'incoming');if(!event.sender.uin&&event.sender.uid)event.sender.uin=Number(await uinByUid(event.sender.uid))||0;if(event.is_group&&!event.group_id)event.group_id=Number(raw.peerUid)||0;cacheEvent(event);}
+      }
+      return {message:event||null};
+    },
     list_cached_messages: async (params) => listCachedMessages(params),
 
     // -- group administration ------------------------------------------------
@@ -3714,26 +3850,8 @@
     },
     set_msg_reaction: async (params) => {
       const event = cachedMessage(params.message_id, 'set_msg_reaction');
-      const msgSeq = text(params.sequence || event.sequence);
-      if (!msgSeq) {
-        throw new Error('message ' + event.message_id + ' has no kernel sequence in the cache');
-      }
-      const emojiId = text(params.emoji_id || params.key);
-      if (!emojiId) throw new Error('emoji_id is required');
-      // The small face ids are short numbers, the premium ones are long
-      // strings - that is what QQ's emojiType argument selects.
-      const emojiType = text(params.emoji_type) || (emojiId.length > 3 ? '2' : '1');
-      const set = boolOf(params.set, true);
-      checkResult(await nativeCall('getMsgService', 'setMsgEmojiLikes',
-        [peerOf(event.chat_type, event.peer_uid), msgSeq, emojiId, emojiType, set]),
-        'setMsgEmojiLikes');
-      return {
-        message_id: event.message_id,
-        sequence: msgSeq,
-        emoji_id: emojiId,
-        emoji_type: emojiType,
-        set: set
-      };
+      const helper = req(path.join(path.dirname(setting('media_key_module')), 'native-reaction.js'));
+      return helper.setNativeReaction(getSessionService('getMsgService'), event, params);
     },
     set_essence: async (params) => {
       const event = cachedMessage(params.message_id, 'set_essence');
@@ -3750,6 +3868,118 @@
       const set = boolOf(params.set, true);
       await nativeCall('getGroupService', set ? 'addGroupEssence' : 'removeGroupEssence', [cmd]);
       return { message_id: event.message_id, group_id: Number(code) || 0, essence: set };
+    },
+    get_merged_forward: async (params) => {
+      let id = text(params.message_id || forwardResources.get(text(params.forward_id)));
+      if (!id && params.forward_id) {
+        for (const event of messageCache.values()) {
+          const found=(event.elements||[]).some(el=>{
+            if(el.type==='forward')return text(el.data?.id)===text(params.forward_id);
+            if(el.type==='json')try{return text(JSON.parse(el.data?.text||'{}').meta?.detail?.resid)===text(params.forward_id);}catch(_){}
+            return false;
+          });
+          if(found){id=text(event.message_id);break;}
+        }
+      }
+      if (!id) throw new Error('unknown message or forward resource: only seen merged records are readable');
+      const event=cachedMessage(id,'get_merged_forward');
+      const peer=peerOf(event.chat_type,event.peer_uid);
+      const result=checkResult(await nativeCall('getMsgService','getMultiMsg',[peer,id,id]),'getMultiMsg');
+      const messages=[];
+      for(const raw of result.msgList||[]){const child=normalizeRaw(raw,'incoming');cacheEvent(child);messages.push(child);}
+      return {messages};
+    },
+    send_merged_forward: async (params) => {
+      const key="self-staging";
+      const previous=mergedForwardLocks.get(key)||Promise.resolve();
+      let release;const barrier=new Promise(resolve=>{release=resolve;});
+      const tail=previous.catch(()=>{}).then(()=>barrier);mergedForwardLocks.set(key,tail);
+      await previous.catch(()=>{});
+      try {
+      const nodes = params.nodes;
+      if (!Array.isArray(nodes) || !nodes.length || nodes.length > 200) throw new Error('merged forward needs 1..200 nodes');
+      const service = getSessionService('getMsgService');
+      if (typeof service.multiForwardMsgWithComment !== 'function') throw new Error('multiForwardMsgWithComment is unavailable on this QQ build');
+      const self = await ensureSelf();
+      const dest = await destPeer(params);
+      const source = peerOf(1, self.uid);
+      const infos = [];
+      let staged = 0;
+      // Staging uses the bot's own conversation, never the destination group.
+      // Keep the exact node order and refuse a partial merged record.
+      for (const node of nodes) {
+        let id = text(node.message_id);
+        if (!id) {
+          if (!Array.isArray(node.elements) || !node.elements.length) throw new Error('forward node content is empty');
+          await gateWrite('send_message');
+          const stagedFiles=new Set();
+          const elements = buildSendElements({elements:node.elements},file=>stagedFiles.add(file));
+          if(stagedFiles.size){const cleanup=setTimeout(()=>{stagedFallbackTimers.delete(cleanup);releaseStaged([...stagedFiles]);},180000);stagedFallbackTimers.add(cleanup);}
+          const attrId = text(service.generateMsgUniqueId(1, session().getMSFService().getServerTime()));
+          const attributes = new Map([[0,{attrType:0,attrId,vasMsgInfo:{msgNamePlateInfo:{},bubbleInfo:{},avatarPendantInfo:{},vasFont:{},iceBreakInfo:{}}}]]);
+          const ready = raw => raw && text(raw.peerUid) === source.peerUid && Number(raw.chatType) === 1 && Number(raw.sendStatus) === 2 && text(raw.msgAttrs?.get?.(0)?.attrId) === attrId;
+          const waiter = waitKernelEvent('msg.onMsgInfoListUpdate', args => (Array.isArray(args[0]) ? args[0] : [args[0]]).some(ready), 30000);
+          try {
+            const invocation = nativeCall('getMsgService','sendMsg',['0',source,elements,attributes]);
+            const rejected = invocation.then(value=>{checkResult(value,'forward node sendMsg');return new Promise(()=>{});});
+            const pushed = await Promise.race([waiter,rejected]);
+            const list = pushed && (Array.isArray(pushed[0]) ? pushed[0] : [pushed[0]]);
+            const raw = list && list.find(ready);
+            if(!raw)throw new Error('forward node did not reach sendStatus=2 within 30s; merged record not sent');
+            id=text(raw.msgId);staged++;
+          } finally {waiter.cancel();}
+        } else {
+          const event = cachedMessage(id, 'send_merged_forward');
+          if (Number(event.chat_type) !== source.chatType || text(event.peer_uid) !== source.peerUid) {
+            // Native single-forward places an existing message in the same
+            // staging conversation; it is not sent to the final recipient.
+            await gateWrite('send_message');
+            const known = new Set(messageCache.keys());
+            const ready = raw => raw && text(raw.peerUid) === source.peerUid && Number(raw.chatType) === 1 && !known.has(text(raw.msgId)) && Number(raw.sendStatus) === 2;
+            const waiter = waitKernelEvent('msg.onMsgInfoListUpdate', args => {
+              const list = Array.isArray(args[0]) ? args[0] : [args[0]];
+              return list.some(ready);
+            }, 15000);
+            try {
+              checkResult(await nativeCall('getMsgService','forwardMsg',[[id],peerOf(event.chat_type,event.peer_uid),[source],new Map()]),'forwardMsg');
+              const args = await waiter;
+              const list = args && (Array.isArray(args[0]) ? args[0] : [args[0]]);
+              const raw = list && list.find(ready);
+              if (!raw) throw new Error('referenced forward node staging was not confirmed');
+              id = text(raw.msgId); staged++;
+            } finally { waiter.cancel(); }
+          }
+        }
+        infos.push({msgId:id,senderShowName:text(node.name)||self.nick||'QQ'});
+      }
+      const known = new Set(messageCache.keys());
+      const matches = raw => {
+        if (!raw || text(raw.peerUid) !== dest.peerUid || Number(raw.chatType) !== dest.chatType || Number(raw.sendStatus) !== 2 || known.has(text(raw.msgId))) return false;
+        return (raw.elements || []).some(el => {
+          if (el.multiForwardMsgElement?.resId) return true;
+          try { const ark=JSON.parse((el.arkElement || {}).bytesData || '{}');return ark.app === 'com.tencent.multimsg' && !!ark.meta?.detail?.resid; }
+          catch (_) { return !!el.multiForwardMsgElement?.resId; }
+        });
+      };
+      const waiter = waitKernelEvent('msg.onMsgInfoListUpdate', args => (Array.isArray(args[0]) ? args[0] : [args[0]]).some(matches), 30000);
+      try {
+        // Completion is the matching native message callback, not merely a
+        // resolved service call (some builds leave its promise pending).
+        const invocation = nativeCall('getMsgService','multiForwardMsgWithComment',[infos,source,dest,[],new Map()]);
+        const rejected = invocation.then(value => {checkResult(value,'multiForwardMsgWithComment');return new Promise(()=>{});});
+        const pushed = await Promise.race([waiter,rejected]);
+        const list = pushed && (Array.isArray(pushed[0]) ? pushed[0] : [pushed[0]]);
+        const raw = list && list.find(matches);
+        if (!raw) throw new Error('merged forward was not confirmed within 30s; delivery is unknown');
+        let resid='';
+        for(const el of raw.elements || []) {
+          if(el.multiForwardMsgElement?.resId)resid=text(el.multiForwardMsgElement.resId);
+          try {resid=resid||text(JSON.parse(el.arkElement?.bytesData||'{}').meta?.detail?.resid);}catch(_){}
+        }
+        if(resid){forwardResources.set(resid,text(raw.msgId));while(forwardResources.size>500)forwardResources.delete(forwardResources.keys().next().value);}
+        return {message_id:text(raw.msgId),forward_id:resid,staged_nodes:staged,to:{chat_type:dest.chatType,peer_uid:dest.peerUid}};
+      } finally {waiter.cancel();}
+      } finally {release();if(mergedForwardLocks.get(key)===tail)mergedForwardLocks.delete(key);}
     },
     forward_message: async (params) => {
       const event = cachedMessage(params.message_id, 'forward_message');
@@ -3799,7 +4029,7 @@
     },
 
     // -- group files (read, delete, folders) ---------------------------------
-    get_group_files: async (params) => {
+    get_group_files: async (params) => groupFileSerial(async () => {
       const code = groupCodeOf(params.group_id);
       const folderId = text(params.folder_id) || '/';
       const count = Math.max(1, Math.min(Number(params.count) || 50, 100));
@@ -3827,7 +4057,10 @@
         },
         pick: (args) => {
           const info = (args || []).find(item => item && (item.item || item.allFileCount !== undefined)) || {};
+          if(Number(info.retCode)!==0)throw new Error('getGroupFileList failed: '+info.retCode);
           const list = info.item || info.fileGroupInfoList || [];
+          for(const item of list){if(item.fileInfo?.fileId)groupFileIndex.set(code+':'+item.fileInfo.fileId,item.fileInfo);}
+          while(groupFileIndex.size>2000)groupFileIndex.delete(groupFileIndex.keys().next().value);
           return {
             group_id: Number(code) || 0,
             folder_id: folderId,
@@ -3838,6 +4071,14 @@
           };
         }
       });
+    }),
+    get_group_file_system_info: async params => {
+      const code=groupCodeOf(params.group_id);
+      const counts=checkResult(await nativeCall('getRichMediaService','batchGetGroupFileCount',[[code]]),'batchGetGroupFileCount');
+      const value=checkResult(await nativeCall('getRichMediaService','getGroupSpace',[code]),'getGroupSpace');
+      const space=value.groupSpaceResult;if(!space||Number(space.retCode)!==0)throw new Error('getGroupSpace failed: '+text(space?.clientWording||space?.retMsg));
+      const index=(counts.groupCodes||[]).map(text).indexOf(code);
+      return {file_count:Number(counts.groupFileCounts?.[Math.max(0,index)])||0,limit_count:10000,used_space:Number(space.usedSpace)||0,total_space:Number(space.totalSpace)||0};
     },
     get_group_file_count: async (params) => {
       const code = groupCodeOf(params.group_id);
@@ -4142,6 +4383,8 @@
     }
     pendingSends.clear();
     sentPeers.clear();
+    state.messageHandoff = [...messageCache.values()].slice(-500);
+    state.forwardResourceHandoff = [...forwardResources.entries()].slice(-500);
     messageCache.clear();
     emittedOutgoing.clear();
     emittedRecall.clear();

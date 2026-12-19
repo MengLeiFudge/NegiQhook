@@ -1,0 +1,16 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');const {readNativeMessage}=require('../qqproto/lib/native-message');
+test('exact native ID read checks persisted peer and never accepts a different message',async()=>{let calls=0;const s={getMsgsByMsgId:async(peer,ids)=>{calls++;assert.equal(peer.peerUid,'12345');return {result:0,msgList:[{msgId:ids[0],chatType:2,peerUid:'12345'}]};}};assert.equal((await readNativeMessage(s,{message_id:'7700889304421466889',chat_type:2,peer_uid:'12345'})).peerUid,'12345');assert.equal(calls,1);});
+test('native message search uses one timestamp and exact ID and rejects cross-peer records',async()=>{const id='7700889304421466889';let calls=0;const s={getMsgsByMsgId:async()=>({result:0,msgList:[]}),queryMsgsWithFilterEx:async(a,b,c,p)=>{calls++;assert.equal(p.filterMsgFromTime,p.filterMsgToTime);assert.equal(p.pageLimit,1);return {result:0,msgList:[{msgId:'other',chatType:2,peerUid:'12345'}]};}};assert.equal(await readNativeMessage(s,{message_id:id}),null);assert.equal(calls,2);s.getMsgsByMsgId=async()=>({result:0,msgList:[{msgId:id,chatType:2,peerUid:'other'}]});await assert.rejects(readNativeMessage(s,{message_id:id,chat_type:2,peer_uid:'12345'}),/another conversation/);});
+test('exact read has bounded time and preserves native failure',async()=>{await assert.rejects(readNativeMessage({queryMsgsWithFilterEx:()=>new Promise(()=>{})},{message_id:'7700889304421466889'},10),/timed out/);await assert.rejects(readNativeMessage({queryMsgsWithFilterEx:async()=>({result:7})},{message_id:'7700889304421466889'}),/failed: 7/);});
+
+test('quoted message is restored through its real root and sequence when direct lookup is empty',async()=>{
+ const id='7700889304421466889',root='7700889304421466890',peer={chatType:2,peerUid:'12345'},target={...peer,msgId:id,msgSeq:'42'};let sourceCalls=0;
+ const s={getMsgsByMsgId:async(p,ids)=>({result:0,msgList:ids[0]===root?[{...peer,msgId:root,elements:[{replyElement:{sourceMsgIdInRecords:id,replayMsgId:'0',replayMsgSeq:'42'}}]}]:[]}),getSourceOfReplyMsg:async(p,r,seq)=>{assert.equal(r,root);assert.equal(seq,'42');sourceCalls++;return {result:0,msgList:[target]};}};
+ const params={message_id:id,chat_type:2,peer_uid:'12345',reply_roots:[{message_id:root,chat_type:2,peer_uid:'12345'}]};assert.equal(await readNativeMessage(s,params),target);assert.equal(sourceCalls,1);
+ s.getSourceOfReplyMsg=async()=>({result:0,msgList:[{...target,msgId:'another'}]});assert.equal(await readNativeMessage(s,params),null);
+ s.getSourceOfReplyMsg=async()=>({result:0,msgList:[{...target,msgSeq:'43'}]});assert.equal(await readNativeMessage(s,params),null);
+});
+
+test('persisted reply root works without its containing message in native cache',async()=>{
+ const id='7700889304421466889',root='7700889304421466890',raw={msgId:id,msgSeq:'42',chatType:2,peerUid:'12345'};const s={getMsgsByMsgId:async()=>({result:0,msgList:[]}),getSourceOfReplyMsg:async(peer,messageId,sequence)=>{assert.equal(messageId,root);assert.equal(sequence,'42');return {result:0,msgList:[raw]};}};assert.equal(await readNativeMessage(s,{message_id:id,chat_type:2,peer_uid:'12345',reply_roots:[{message_id:root,sequence:'42',chat_type:2,peer_uid:'12345'}]}),raw);
+});

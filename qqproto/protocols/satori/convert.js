@@ -201,7 +201,7 @@ function memberChanged(event, store) {
   };
   const operatorUin = Number(event.operator_uin) || 0;
   return {
-    type: event.action === 'quit' ? 'guild-member-removed' : 'guild-member-added',
+    type: ['quit','kick'].includes(event.action) ? 'guild-member-removed' : 'guild-member-added',
     guild: guild,
     channel: event.group_id
       ? { id: String(event.group_id), type: 0, name: (guild && guild.name) || event.group_name || '' }

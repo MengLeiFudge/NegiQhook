@@ -140,11 +140,25 @@ class Store {
         }
       }
       if (event.message_id) {
-        this.messages.set(String(event.message_id), event);
-        this.messageOrder.push(String(event.message_id));
+        const id=String(event.message_id);
+        const previous=this.messageOrder.indexOf(id);
+        if(previous>=0)this.messageOrder.splice(previous,1);
+        this.messages.set(id,event);
+        this.messageOrder.push(id);
         while (this.messageOrder.length > 2000) {
           const oldest = this.messageOrder.shift();
           this.messages.delete(oldest);
+        }
+      }
+    }
+
+    if(event.type==='group_member'||event.type==='group_admin'){
+      const members=this.members.get(String(event.group_id));
+      if(members){
+        for(const [uid,member] of members){
+          if(uid!==event.user_uid&&String(member.uin)!==String(event.user_uin))continue;
+          if(['quit','kick'].includes(event.action))members.delete(uid);
+          else if(event.type==='group_admin')member.role=event.action==='set_admin'?3:2;
         }
       }
     }

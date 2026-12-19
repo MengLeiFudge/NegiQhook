@@ -5,18 +5,21 @@
 
 const { Store } = require('./store');
 const { assessBridge, assertActionAllowed } = require('../lib/compat');
-const { createImageSource } = require('../lib/image-source');
+const { FileSource, validFileName } = require('../lib/file-source');
+const { createImageSource, selectImageSource } = require('../lib/image-source');
 
 class Core {
-  constructor({ rpc, store, logger, allowUntested = false, imageSource = null }) {
+  constructor({ rpc, store, logger, allowUntested = false, allowedBuilds = [], imageSource = null }) {
     this.rpc = rpc;
     this.store = store || new Store();
     this.log = logger;
     this.allowUntested = !!allowUntested;
+    this.allowedBuilds = new Set(allowedBuilds);
     this.friendsAt = 0;
     this.groupsAt = 0;
     this.groupsFetched = false;
     this.membersAt = new Map();
+    this.files = new FileSource();
     // Turns base64/data/file/http image references into local files before the
     // bridge sees them; injectable so offline tests can use a temp directory.
     this.images = imageSource || createImageSource({
@@ -27,7 +30,9 @@ class Core {
   // Recomputed per call: the bridge can reconnect with a different build (a QQ
   // update between restarts) without the endpoint being restarted.
   compatibility() {
-    return assessBridge(this.rpc.bridgeInfo, { allowUntested: this.allowUntested });
+    const base = assessBridge(this.rpc.bridgeInfo);
+    const optedIn = this.allowedBuilds.has(base.qqVersion) && !base.criticalMissing.length;
+    return assessBridge(this.rpc.bridgeInfo, { allowUntested: this.allowUntested || optedIn });
   }
 
   async call(action, params, timeoutMs) {
@@ -143,13 +148,19 @@ class Core {
         continue;
       }
       if (segment.type === 'at') {
-        const target = String(segment.data && (segment.data.id || segment.data.qq) || '');
-        if (!target || target === 'all') {
+        const data = segment.data || {};
+        const target = String(data.id || data.qq || data.uid || '').trim();
+        if (!target || (target !== 'all' && !/^[1-9]\d*$/.test(target) && !/^u_/.test(target))) {
+          const error = new Error('mention requires a valid person target or explicit all');
+          error.code = 'bad_param';
+          throw error;
+        }
+        if (target === 'all') {
           prepared.push({ type: 'at', data: { qq: 'all', name: '全体成员' } });
           continue;
         }
-        let uid = '';
-        if (channel.scene === 'group') {
+        let uid = /^u_/.test(String(data.uid || '')) ? String(data.uid) : (/^u_/.test(target) ? target : '');
+        if (!uid && channel.scene === 'group') {
           uid = this.store.memberUid(channel.group_id, target);
           if (!uid) {
             try {
@@ -157,7 +168,7 @@ class Core {
               uid = this.store.memberUid(channel.group_id, target);
             } catch (e) { /* best effort */ }
           }
-        } else {
+        } else if (!uid) {
           const friend = this.store.friendByUin(target);
           uid = friend ? friend.uid : '';
         }
@@ -178,7 +189,7 @@ class Core {
         // spelling is decoded or downloaded into the image cache first and the
         // bridge still receives exactly one path.
         const data = segment.data || {};
-        const raw = String(data.file || data.path || data.url || data.base64 || '');
+        const raw = selectImageSource(data);
         if (!raw) {
           const error = new Error('image needs a file that exists on this machine');
           error.code = 'bad_param';
@@ -202,7 +213,9 @@ class Core {
         // bridge stages a copy under the client's own media tree and hands the
         // kernel a file element; the upload is the client's job.
         const data = segment.data || {};
-        const file = String(data.file || data.path || '');
+        const reference = String(data.path || data.file || data.url || '');
+        const file = await this.files.resolve(reference);
+        validFileName(String(data.name || ''));
         if (!file) {
           const error = new Error('file needs a path that exists on this machine');
           error.code = 'bad_param';
@@ -246,9 +259,9 @@ class Core {
     return prepared;
   }
 
-  async send(channelId, segments) {
+  async send(channelId, segments, explicitChannel = null) {
     await this.ensureSelf();
-    const channel = await this.resolveChannel(channelId);
+    const channel = explicitChannel || await this.resolveChannel(channelId);
     const prepared = await this.prepareSegments(segments, channel);
     const params = {
       elements: prepared
@@ -261,7 +274,7 @@ class Core {
       params.user_id = channel.user_id;
       if (channel.peer_uid) params.peer_uid = channel.peer_uid;
     }
-    const result = await this.call('send_message', params, 30000);
+    const result = await this.call('send_message', params, prepared.some(s => s.type === 'file') ? 180000 : 30000);
     return {
       channel: channel,
       message_id: result.message_id,

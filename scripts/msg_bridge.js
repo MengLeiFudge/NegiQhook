@@ -181,10 +181,11 @@
     const te = el.textElement || {};
     const content = text(te.content);
     const atType = Number(te.atType || 0);
-    const atUin = emptyId(te.atUin) ? '' : text(te.atUin);
+    const rawUin = te.atUid || te.atUin;
+    const atUin = emptyId(rawUin) ? '' : text(rawUin);
     const atUid = emptyId(te.atNtUid) ? '' : text(te.atNtUid);
     if (atType !== 0 || atUin || atUid) {
-      const all = atType === 2 || atUin === 'all' || atUid === 'all';
+      const all = atType === 1;
       const name = content.replace(/^@\s*/, '') || (all ? '全体成员' : atUin || atUid);
       return { type: 'at', data: { qq: all ? 'all' : (atUin || atUid), name: name } };
     }
@@ -400,7 +401,7 @@
         elements: [
           { elementType: 7, replyElement: { replyMsgId: '999', senderUin: '30003', sourceMsgText: 'original' } },
           { elementType: 1, textElement: { content: 'got it ', atType: 0, atUid: '', atNtUid: '' } },
-          { elementType: 1, textElement: { content: '@GroupMate', atType: 1, atUid: '30003', atNtUid: 'u_group_mate' } },
+          { elementType: 1, textElement: { content: '@GroupMate', atType: 2, atUid: '30003', atNtUid: 'u_group_mate' } },
           { elementType: 1, textElement: { content: ' look', atType: 0, atUid: '', atNtUid: '' } },
           { elementType: 2, picElement: { fileName: 'demo.png', fileSize: 12345, md5HexStr: 'd41d8cd98f00b204e9800998ecf8427e', fileUuid: 'uuid-demo', picWidth: 640, picHeight: 480, summary: '[image]' } },
           { elementType: 6, faceElement: { faceIndex: 14, faceText: '/smile' } }
@@ -410,7 +411,7 @@
         chatType: 2, peerUin: '20002', peerName: 'TestGroup',
         senderUin: '40004', sendNickName: 'VoiceGuy',
         elements: [
-          { elementType: 1, textElement: { content: '@all', atType: 2, atUid: 'all', atNtUid: 'all' } },
+          { elementType: 1, textElement: { content: '@all', atType: 1, atUid: 'all', atNtUid: 'all' } },
           { elementType: 1, textElement: { content: ' meeting now', atType: 0, atUid: '', atNtUid: '' } },
           { elementType: 4, pttElement: { fileName: 'voice.amr', duration: 3, text: '' } }
         ]

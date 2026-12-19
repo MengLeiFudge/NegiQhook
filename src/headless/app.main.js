@@ -525,6 +525,7 @@ function installBridge(ctx) {
     headless: true,
     write_budget: config.write_budget || null
   };
+  bridgeConfig.media_key_module = path.resolve(__dirname, '..', '..', 'qqproto', 'lib', 'media-urls.js');
   Object.defineProperty(globalThis, BRIDGE_CONFIG_KEY, {
     value: bridgeConfig, configurable: true, writable: true, enumerable: false
   });

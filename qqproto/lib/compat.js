@@ -37,6 +37,8 @@ const BUILD_PROFILES = Object.freeze({
 const WRITE_ACTIONS = new Set([
   'send_message',
   'upload_group_file',
+  'upload_private_file',
+  'set_self_avatar',
   'recall',
   'set_group_ban',
   'set_group_whole_ban',
@@ -56,7 +58,9 @@ const WRITE_ACTIONS = new Set([
   'set_msg_reaction',
   'set_essence',
   'forward_message',
+  'send_merged_forward',
   'send_like',
+  'send_nudge',
   'delete_group_file',
   'create_group_folder',
   'delete_group_folder',

@@ -1,0 +1,2 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');const {Core}=require('../qqproto/core');
+test('uncached Satori recall resolves its channel without an undeclared variable',async()=>{const c=new Core({rpc:{}});c.resolveChannel=async()=>({scene:'group',group_id:'12345'});let call;c.call=async(...args)=>{call=args;return {};};await c.recall('12345','7700889304421466889');assert.equal(call[0],'recall');assert.equal(call[1].peer_uid,'12345');});

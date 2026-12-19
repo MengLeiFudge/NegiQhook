@@ -65,12 +65,15 @@ class WsConnection extends EventEmitter {
   }
 
   terminate() {
-    this.readyState = 3;
+    // Publish closure before destroy: readyState=3 used to suppress the socket
+    // close callback, leaving reverse adapters connected on paper forever.
+    this._closed();
     try { this.socket.destroy(); } catch (e) { /* already gone */ }
   }
 
   _closed() {
-    if (this.readyState === 3) return;
+    if (this.closeEmitted) return;
+    this.closeEmitted = true;
     this.readyState = 3;
     this.emit('close');
   }
@@ -367,7 +370,7 @@ function connectClient(target, options = {}) {
       socket.removeListener('error', fail);
       socket.setTimeout(0);
       const connection = new WsConnection(socket, { headers: {} }, url, { masked: true });
-      connection.on('error', (error) => connection.emit('close', error));
+      connection.on('error', () => connection.terminate());
       const rest = handshake.subarray(end + 4);
       if (rest.length) {
         // A server that writes its first frames right after the 101 response

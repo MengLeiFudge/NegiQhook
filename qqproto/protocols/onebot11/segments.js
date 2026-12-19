@@ -176,13 +176,14 @@ function toOneBotSegments(elements, ctx = {}) {
         break;
       case 'reply': {
         const nativeId = str(data.id);
-        const mapped = unique && peerKey && nativeId ? unique.findId(peerKey, nativeId) : 0;
+        const mapped = unique && peerKey && nativeId ? unique.createUniqueMsgId(peerKey, nativeId) : 0;
+        if(mapped&&ctx.messageId)unique.rememberReply?.(peerKey,nativeId,ctx.messageId,data.sequence);
         out.push({
           type: 'reply',
           data: {
             id: mapped || nativeId,
             message_id: mapped || 0,
-            sender_id: num(data.sender_uin),
+            sender_id: num(data.sender_uin) || num(store && (data.sender_uid === store.self.uid ? store.self.uin : uinOf(store, data.sender_uid, groupId))),
             text: str(data.text)
           }
         });
@@ -332,9 +333,24 @@ function toBridgeSegments(segments) {
       });
       continue;
     }
-    if (segment.type === 'record' || segment.type === 'video' ||
-        segment.type === 'file' || segment.type === 'json' || segment.type === 'reply' ||
-        segment.type === 'forward' || segment.type === 'face' || segment.type === 'mface' ||
+    if (segment.type === 'reply') {
+      const id = str(data.id);
+      if (!/^[1-9]\d*$/.test(id)) throw new SendError(1400, 'reply needs a valid message id');
+      out.push({ type: 'reply', data: { id } });
+      continue;
+    }
+    if (segment.type === 'face') {
+      if (!/^[1-9]\d*$/.test(str(data.id))) throw new SendError(1400, 'face needs a numeric id');
+      out.push({ type: 'face', data: { id: str(data.id), text: str(data.text) } });
+      continue;
+    }
+    if (segment.type === 'file') {
+      const file=str(data.path || data.file || data.url);
+      if(!file) throw new SendError(1400,'file needs a file reference');
+      out.push({type:'file',data:{file,name:str(data.name)}});continue;
+    }
+    if (segment.type === 'record' || segment.type === 'video' || segment.type === 'json' ||
+        segment.type === 'forward' || segment.type === 'mface' ||
         segment.type === 'node') {
       throw new SendError(1400, `sending "${segment.type}" is not implemented by this endpoint yet`);
     }

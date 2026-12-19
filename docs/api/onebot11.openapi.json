@@ -3,7 +3,7 @@
   "info": {
     "title": "qqproto · OneBot v11 API（NapCat 风格）",
     "version": "1.0.0",
-    "description": "QQNT 注入桥的独立协议端，OneBot v11 面。HTTP 动作服务端默认 `--ob-port 3000`（副本实例 3100），另有独立 WebSocket 服务端 `--ob-ws-port 3001`（副本 3101）、HTTP 上报与反向 WS。\n\n本文件覆盖 107 个动作名：**73 个可用**，**34 个明确拒绝**（返回 retcode 1400 并带原因，不是 404 装死）。\n\nHTTP 调用方式：`POST /{action}`，JSON body 就是参数；也支持 `GET /{action}?参数` 与 `POST /` 带 `{action, params, echo}`。动作失败 HTTP 仍是 200，必须看 `retcode`。\n\n消息段：发送只支持 text / at / image（本机路径）；record、video、file、json、forward、reply、face、mface 等发送会在到达内核前被拒。接收方向支持全部段并附带 path/md5 等信息。\n\n事件：`message`、`message_sent`（默认不广播）、`notice`（group_recall/friend_recall/offline）、`request`、`meta_event`（lifecycle/heartbeat）。详见仓库 HANDBOOK 的事件格式一节。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。\n\n由 scripts/gen_api_docs.js 生成；改接口先改脚本里的表，再重新生成。"
+    "description": "QQNT 注入桥的独立协议端，OneBot v11 面。HTTP 动作服务端默认 `--ob-port 3000`（副本实例 3100），另有独立 WebSocket 服务端 `--ob-ws-port 3001`（副本 3101）、HTTP 上报与反向 WS。\n\n本文件覆盖 119 个动作名：**101 个可用**，**18 个明确拒绝**（返回 retcode 1400 并带原因，不是 404 装死）。\n\nHTTP 调用方式：`POST /{action}`，JSON body 就是参数；也支持 `GET /{action}?参数` 与 `POST /` 带 `{action, params, echo}`。动作失败 HTTP 仍是 200，必须看 `retcode`。\n\n消息段：发送支持 text / at / image / file / reply / face。图片和文件引用先转为本地缓存；语音、视频和其他未支持段仍拒绝。接收方向保留可用段与 path/md5 等信息。\n\n事件：`message`、`message_sent`（默认不广播）、`notice`（group_recall/friend_recall/group_increase/group_decrease/group_admin/notify.poke/offline）、`request`、`meta_event`（lifecycle/heartbeat）。详见仓库 HANDBOOK 与协议稳定性说明。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。\n\n由 scripts/gen_api_docs.js 生成；改接口先改脚本里的表，再重新生成。"
   },
   "servers": [
     {
@@ -69,7 +69,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_status · 运行状态",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_status",
         "x-apifox-folder": "元信息",
         "x-apifox-status": "released",
@@ -130,7 +130,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_version_info · 实现信息",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_version_info",
         "x-apifox-folder": "元信息",
         "x-apifox-status": "released",
@@ -193,7 +193,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_login_info · 当前账号",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_login_info",
         "x-apifox-folder": "元信息",
         "x-apifox-status": "released",
@@ -253,7 +253,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ can_send_msg · 能否发消息",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_can_send_msg",
         "x-apifox-folder": "元信息",
         "x-apifox-status": "released",
@@ -313,7 +313,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ can_send_image · 能否发图片",
-        "description": "**状态：已实现**\n\n图片只接受本机已存在的文件路径（或收图事件里的 path），url / base64 会被拒绝。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n图片支持本机路径、file://、base64://、data: 和 HTTP(S) 地址。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_can_send_image",
         "x-apifox-folder": "元信息",
         "x-apifox-status": "released",
@@ -374,7 +374,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ can_send_record · 能否发语音",
-        "description": "**状态：已实现**\n\n语音上传没做，这个查询会如实回答不可用。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n语音上传没做，这个查询会如实回答不可用。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_can_send_record",
         "x-apifox-folder": "元信息",
         "x-apifox-status": "released",
@@ -434,7 +434,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ can_get_http_file · 能否下载文件",
-        "description": "**状态：已实现**\n\n本协议端不做媒体下载。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n已观察消息文件与已列出的群文件通过 QQ 原生接口下载，上限 64 MiB，返回本地 HTTP 地址。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_can_get_http_file",
         "x-apifox-folder": "元信息",
         "x-apifox-status": "released",
@@ -453,9 +453,9 @@
                       "status": "ok",
                       "retcode": 0,
                       "data": {
-                        "can_get": false,
-                        "reason": "file download is not implemented by this endpoint",
-                        "status": "unavailable"
+                        "can_get": true,
+                        "reason": "",
+                        "status": "available"
                       },
                       "message": "",
                       "wording": "",
@@ -494,7 +494,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ can_handle_url_unsafe_tags · 是否处理 url 危险标签",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_can_handle_url_unsafe_tags",
         "x-apifox-folder": "元信息",
         "x-apifox-status": "released",
@@ -554,7 +554,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_friend_list · 好友列表",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_friend_list",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -644,7 +644,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_list · 群列表",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_list",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -731,7 +731,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_info · 群信息",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_info",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -824,7 +824,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_member_list · 群成员列表",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_member_list",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -931,7 +931,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_member_info · 单个群成员",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_member_info",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -1028,7 +1028,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_stranger_info · 陌生人资料",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_stranger_info",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -1117,7 +1117,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_user_info · 用户资料（get_stranger_info 别名）",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_user_info",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -1196,7 +1196,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_buddy_list · 好友列表（get_friend_list 别名）",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_buddy_list",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -1271,7 +1271,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_friend_remark · 设置好友备注",
-        "description": "**状态：已实现**\n\n写操作，真机验过。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n写操作，真机验过。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_friend_remark",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -1355,7 +1355,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ delete_friend · 删除好友",
-        "description": "**状态：已实现**\n\n危险写操作，HANDBOOK 里列为只能手动触发。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n危险写操作，HANDBOOK 里列为只能手动触发。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_delete_friend",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "released",
@@ -1442,7 +1442,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_stranger_list · 陌生人列表",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应的陌生人列表调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应的陌生人列表调用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_stranger_list",
         "x-apifox-folder": "联系人",
         "x-apifox-status": "designing",
@@ -1495,16 +1495,35 @@
       "post": {
         "tags": [
           "联系人",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_recent_groups · 最近群组",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应的最近群组调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_recent_groups · 最近群组",
+        "description": "**状态：已实现**\n\n从原生最近会话中过滤群组。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_recent_groups",
         "x-apifox-folder": "联系人",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "description": "最多 100 条，默认 50"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -1512,13 +1531,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_recent_groups is not implemented by this endpoint: QQNT 内核没有对应的最近群组调用。",
-                      "wording": "get_recent_groups is not implemented by this endpoint: QQNT 内核没有对应的最近群组调用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": [],
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -1551,16 +1570,42 @@
       "post": {
         "tags": [
           "联系人",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_friend_profiles · 好友资料批量",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应的批量资料调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_friend_profiles · 好友资料批量",
+        "description": "**状态：已实现**\n\n组合用户资料查询，原生错误直接返回。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_friend_profiles",
         "x-apifox-folder": "联系人",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "description": "1..100 个 QQ 号"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "user_ids"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -1568,13 +1613,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_friend_profiles is not implemented by this endpoint: QQNT 内核没有对应的批量资料调用。",
-                      "wording": "get_friend_profiles is not implemented by this endpoint: QQNT 内核没有对应的批量资料调用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": [],
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -1610,7 +1655,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ send_private_msg · 发送私聊消息",
-        "description": "**状态：已实现**\n\n发送只支持 text / at / image（本机路径）；record、video、file、reply、face 等会在到达内核前被拒（retcode 1400）。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n支持 text / at / image / file / reply / face；语音与视频仍明确拒绝。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_private_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -1719,7 +1764,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ send_group_msg · 发送群消息",
-        "description": "**状态：已实现**\n\n发送只支持 text / at / image（本机路径）。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n支持 text / at / image / file / reply / face；图片与文件引用先解析为本地缓存。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_group_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -1828,7 +1873,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ send_msg · 发送消息（自动判断私聊/群）",
-        "description": "**状态：已实现**\n\n发送只支持 text / at / image（本机路径）。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n支持 text / at / image / file / reply / face。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -1941,7 +1986,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_msg · 按 message_id 取消息",
-        "description": "**状态：已实现**\n\n只能取本进程启动后见过的消息（内存缓存），不读 QQ 数据库。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n优先缓存，缺失时按持久会话及引用定位调用 QQ 原生接口精确读取；原生 64 位 id 应传字符串，过期内容返回失败。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2045,7 +2090,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_msg_history · 群历史（缓存）",
-        "description": "**状态：已实现**\n\n只来自内存缓存，重启即空；不向 QQ 翻页。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n只来自内存缓存，重启即空；不向 QQ 翻页。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_msg_history",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2134,7 +2179,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_friend_msg_history · 私聊历史（缓存）",
-        "description": "**状态：已实现**\n\n只来自内存缓存，重启即空。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n只来自内存缓存，重启即空。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_friend_msg_history",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2219,7 +2264,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ delete_msg · 撤回消息",
-        "description": "**状态：已实现**\n\n可撤回自己发的；别人的消息能否撤回由 QQ 权限决定。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n可撤回自己发的；别人的消息能否撤回由 QQ 权限决定。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_delete_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2298,7 +2343,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_msg_read · 标记已读（按消息）",
-        "description": "**状态：已实现**\n\n失败不报错，避免打断机器人循环。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n失败不报错，避免打断机器人循环。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_msg_read",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2377,7 +2422,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ mark_msg_as_read · 标记已读（消息/群/好友）",
-        "description": "**状态：已实现**\n\n三者给一个即可。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n三者给一个即可。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_mark_msg_as_read",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2460,7 +2505,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ mark_group_msg_as_read · 标记群消息已读",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_mark_group_msg_as_read",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2543,7 +2588,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_msg_reaction · 给消息贴表情回应",
-        "description": "**状态：已实现**\n\nQQ 每条消息每个账号只保留一个表情回应：设置会覆盖之前的，撤销只撤销这个账号的。message_id 必须指向本进程见过的消息。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nQQ 每条消息每个账号只保留一个表情回应：设置会覆盖之前的，撤销只撤销这个账号的。message_id 必须指向本进程见过的消息。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_msg_reaction",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2636,7 +2681,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ del_msg_reaction · 撤销表情回应",
-        "description": "**状态：已实现**\n\n与 set_msg_reaction 同一限制。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n与 set_msg_reaction 同一限制。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_del_msg_reaction",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2721,7 +2766,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_essence_msg · 设为群精华",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_essence_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2812,7 +2857,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ unset_essence_msg · 取消群精华",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_unset_essence_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2903,7 +2948,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ send_group_forward_msg · 发送群合并转发",
-        "description": "**状态：已实现**\n\n转发由 QQ 内核复制原消息，不是本端重建节点；node 内容列表不支持。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n自定义节点先经 QQ 原生暂存会话准备，再生成合并记录；发送完成需要原生确认，超时表示投递结果未知。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_group_forward_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -2929,7 +2974,7 @@
                       "type": "object",
                       "additionalProperties": true
                     },
-                    "description": "节点数组，item.message_id 指向本端见过的消息"
+                    "description": "引用节点或 type=node 的自定义节点，data.content 为段数组"
                   },
                   "echo": {
                     "description": "可选，原样回传（任意 JSON）"
@@ -3000,7 +3045,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ send_private_forward_msg · 发送私聊合并转发",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_private_forward_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -3097,7 +3142,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ translate_enzh · 英译中",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_translate_enzh",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -3190,7 +3235,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ ocr_image · 图片 OCR",
-        "description": "**状态：已实现**\n\n走内核 OCR，真机需自行确认该 build 的返回。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n走内核 OCR，真机需自行确认该 build 的返回。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_ocr_image",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -3266,7 +3311,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ image_ocr · 图片 OCR（ocr_image 别名）",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_image_ocr",
         "x-apifox-folder": "消息",
         "x-apifox-status": "released",
@@ -3339,16 +3384,35 @@
       "post": {
         "tags": [
           "消息",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_forward_msg · 读取合并转发",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要读本地消息数据库，本项目明确不读库。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_forward_msg · 读取合并转发",
+        "description": "**状态：已实现**\n\n通过 QQ 原生 getMultiMsg 读取并补齐图片。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_forward_msg",
         "x-apifox-folder": "消息",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "消息 ID；也可传 forward_id 或 id 资源标识"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3356,13 +3420,15 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_forward_msg is not implemented by this endpoint: 需要读本地消息数据库，本项目明确不读库。",
-                      "wording": "get_forward_msg is not implemented by this endpoint: 需要读本地消息数据库，本项目明确不读库。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {
+                        "messages": []
+                      },
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -3395,16 +3461,39 @@
       "post": {
         "tags": [
           "消息",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_forward_msg_single · 读取单条转发",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要读本地消息数据库，本项目明确不读库。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_forward_msg_single · 读取合并转发中的单条节点",
+        "description": "**状态：已实现**\n\nget_forward_msg 的节点选择封装。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_forward_msg_single",
         "x-apifox-folder": "消息",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "消息 ID 或资源标识参数"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "description": "从 0 起的节点索引"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3412,13 +3501,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_forward_msg_single is not implemented by this endpoint: 需要读本地消息数据库，本项目明确不读库。",
-                      "wording": "get_forward_msg_single is not implemented by this endpoint: 需要读本地消息数据库，本项目明确不读库。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -3454,7 +3543,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_essence_msg_list · 群精华列表",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：内核读不到精华列表（promise 不落地），只能走 qun.qq.com web api；设置/取消精华可用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：内核读不到精华列表（promise 不落地），只能走 qun.qq.com web api；设置/取消精华可用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_essence_msg_list",
         "x-apifox-folder": "消息",
         "x-apifox-status": "designing",
@@ -3510,7 +3599,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_group_essence · 群精华列表（别名）",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：同 get_essence_msg_list：列表读不到，设置/取消可用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：同 get_essence_msg_list：列表读不到，设置/取消可用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_essence",
         "x-apifox-folder": "消息",
         "x-apifox-status": "designing",
@@ -3563,16 +3652,39 @@
       "post": {
         "tags": [
           "消息",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_collection_list · 收藏列表",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要读本地消息数据库，本项目明确不读库。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_collection_list · 收藏列表",
+        "description": "**状态：已实现**\n\n通过原生收藏服务读取，依赖当前 QQ build。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_collection_list",
         "x-apifox-folder": "消息",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "description": "1..100，默认 20"
+                  },
+                  "timestamp": {
+                    "type": "string",
+                    "description": "翻页时间，默认 0"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3580,13 +3692,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_collection_list is not implemented by this endpoint: 需要读本地消息数据库，本项目明确不读库。",
-                      "wording": "get_collection_list is not implemented by this endpoint: 需要读本地消息数据库，本项目明确不读库。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -3619,16 +3731,47 @@
       "post": {
         "tags": [
           "消息",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_message_like · 消息点赞列表",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 OIDB 包，内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_message_like · 消息表情回应列表",
+        "description": "**状态：已实现**\n\n通过原生接口读取，支持 cookie 翻页；原生失败保持错误。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_message_like",
         "x-apifox-folder": "消息",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "消息 ID"
+                  },
+                  "emoji_id": {
+                    "type": "string",
+                    "description": "表情 ID"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "description": "默认 20"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "message_id",
+                  "emoji_id"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3636,13 +3779,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_message_like is not implemented by this endpoint: 需要 OIDB 包，内核没有对应调用。",
-                      "wording": "get_message_like is not implemented by this endpoint: 需要 OIDB 包，内核没有对应调用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -3678,7 +3821,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_ocr_languages · OCR 语言列表",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_ocr_languages",
         "x-apifox-folder": "消息",
         "x-apifox-status": "designing",
@@ -3731,16 +3874,38 @@
       "post": {
         "tags": [
           "消息",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · query_ocr · OCR 查询",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ query_ocr · OCR 查询",
+        "description": "**状态：已实现**\n\nocr_image 别名。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_query_ocr",
         "x-apifox-folder": "消息",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "description": "本机图片路径"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3748,13 +3913,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "query_ocr is not implemented by this endpoint: QQNT 内核没有对应调用。",
-                      "wording": "query_ocr is not implemented by this endpoint: QQNT 内核没有对应调用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -3787,16 +3952,38 @@
       "post": {
         "tags": [
           "消息",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · friend_poke · 戳好友",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ friend_poke · 戳好友",
+        "description": "**状态：已实现**\n\n调用 QQ 原生戳一戳接口。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_friend_poke",
         "x-apifox-folder": "消息",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "integer",
+                    "description": "QQ 号"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3804,13 +3991,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "friend_poke is not implemented by this endpoint: QQNT 内核没有对应调用。",
-                      "wording": "friend_poke is not implemented by this endpoint: QQNT 内核没有对应调用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -3843,16 +4030,43 @@
       "post": {
         "tags": [
           "消息",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · group_poke · 戳群成员",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ group_poke · 戳群成员",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_group_poke",
         "x-apifox-folder": "消息",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_id": {
+                    "type": "integer",
+                    "description": "群号"
+                  },
+                  "user_id": {
+                    "type": "integer",
+                    "description": "成员 QQ 号"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "group_id",
+                  "user_id"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3860,13 +4074,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "group_poke is not implemented by this endpoint: QQNT 内核没有对应调用。",
-                      "wording": "group_poke is not implemented by this endpoint: QQNT 内核没有对应调用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -3899,16 +4113,42 @@
       "post": {
         "tags": [
           "消息",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · poke · 戳一戳",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ poke · 戳一戳",
+        "description": "**状态：已实现**\n\nsend_poke 别名。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_poke",
         "x-apifox-folder": "消息",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "integer",
+                    "description": "QQ 号"
+                  },
+                  "group_id": {
+                    "type": "integer",
+                    "description": "省略时为好友"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -3916,13 +4156,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "poke is not implemented by this endpoint: QQNT 内核没有对应调用。",
-                      "wording": "poke is not implemented by this endpoint: QQNT 内核没有对应调用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -3958,7 +4198,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · send_dms_msg · 私信频道消息",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_dms_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "designing",
@@ -4014,7 +4254,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · send_gms_msg · 群频道消息",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_gms_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "designing",
@@ -4070,7 +4310,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · push_msg · 主动推送",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_push_msg",
         "x-apifox-folder": "消息",
         "x-apifox-status": "designing",
@@ -4126,7 +4366,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_name · 改群名",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_name",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4211,7 +4451,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_remark · 设备注（群备注）",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_remark",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4295,7 +4535,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_card · 改群名片",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_card",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4385,7 +4625,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_special_title · 设专属头衔",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_special_title",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4479,7 +4719,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_role · 设群角色",
-        "description": "**状态：已实现**\n\n转让群主不支持（retcode 1400）。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n转让群主不支持（retcode 1400）。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_role",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4570,7 +4810,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_admin · 设/取消管理员",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_admin",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4659,7 +4899,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_kick · 踢人",
-        "description": "**状态：已实现**\n\n危险写操作。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n危险写操作。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_kick",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4752,7 +4992,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_ban · 禁言",
-        "description": "**状态：已实现**\n\nduration=0 即解禁。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nduration=0 即解禁。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_ban",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4841,7 +5081,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_whole_ban · 全员禁言",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_whole_ban",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -4924,7 +5164,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_leave · 退群/解散",
-        "description": "**状态：已实现**\n\n危险写操作；解散要求群主。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n危险写操作；解散要求群主。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_leave",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -5007,7 +5247,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_at_all_remain · @全体剩余次数",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_at_all_remain",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -5090,7 +5330,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_banned_list · 禁言列表（别名）",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_banned_list",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -5171,7 +5411,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_shut_list · 禁言列表",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_shut_list",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -5252,7 +5492,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_detail_info · 群详情",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_detail_info",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -5331,7 +5571,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_level_info · 群等级信息",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_level_info",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "released",
@@ -5410,7 +5650,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · create_group · 建群",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有建群调用；建群/退群在本项目里是手动操作。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有建群调用；建群/退群在本项目里是手动操作。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_create_group",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5466,7 +5706,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · create_discuss · 建讨论组",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_create_discuss",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5522,7 +5762,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_discussion · 讨论组信息",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_discussion",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5578,7 +5818,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_forum · 论坛/频道",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：QQNT 内核没有对应调用。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_forum",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5634,7 +5874,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_group_honor_info · 群荣誉",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 OIDB 包。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 OIDB 包。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_honor_info",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5687,16 +5927,43 @@
       "post": {
         "tags": [
           "群管理",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_group_member_profile · 群成员详细资料",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 OIDB 包。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_group_member_profile · 群成员资料",
+        "description": "**状态：已实现**\n\nget_group_member_info 别名，不额外提供未实现的资料字段。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_member_profile",
         "x-apifox-folder": "群管理",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_id": {
+                    "type": "integer",
+                    "description": "群号"
+                  },
+                  "user_id": {
+                    "type": "integer",
+                    "description": "成员 QQ 号"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "group_id",
+                  "user_id"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -5704,13 +5971,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_group_member_profile is not implemented by this endpoint: 需要 OIDB 包。",
-                      "wording": "get_group_member_profile is not implemented by this endpoint: 需要 OIDB 包。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -5746,7 +6013,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · send_group_sign · 群签到",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 OIDB 包。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 OIDB 包。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_group_sign",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5802,7 +6069,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_school_clockin · 校园打卡",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_school_clockin",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5858,7 +6125,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_banned_groups · 被封群列表",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_banned_groups",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5914,7 +6181,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_group_ignore_tip · 群忽略提示",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_ignore_tip",
         "x-apifox-folder": "群管理",
         "x-apifox-status": "designing",
@@ -5970,7 +6237,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_system_msg · 群通知/申请列表",
-        "description": "**状态：已实现**\n\n只把 type 1/5/7 当申请；管理员变更（type 8）单独放 other_requests，不会让机器人误点同意。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n只把 type 1/5/7 当申请；管理员变更（type 8）单独放 other_requests，不会让机器人误点同意。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_system_msg",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6063,7 +6330,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_add_request · 加群申请（别名）",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_add_request",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6142,7 +6409,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_add_request · 处理加群申请",
-        "description": "**状态：已实现**\n\n不给数值 type 时，桥会按 flag 回查申请列表，顺便确定它在哪一屏。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n不给数值 type 时，桥会按 flag 回查申请列表，顺便确定它在哪一屏。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_add_request",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6248,7 +6515,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_friend_requests · 好友申请列表",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_friend_requests",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6337,7 +6604,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_friend_add_request · 处理好友申请",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_friend_add_request",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6425,7 +6692,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ mark_group_notify_as_read · 群通知标已读",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_mark_group_notify_as_read",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6504,7 +6771,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ clear_friend_notice · 清好友申请红点",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_clear_friend_notice",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6560,7 +6827,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ send_group_notice · 发群公告",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_group_notice",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6663,7 +6930,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_notice · 读群公告",
-        "description": "**状态：已实现**\n\n注意：这个 QQ build 的 getGroupBulletinList 实测只回全默认空信封，所以经常以 retcode 1400 明确拒绝（不会假装“没有公告”）。发公告/删公告走内核，可用。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n注意：这个 QQ build 的 getGroupBulletinList 实测只回全默认空信封，所以经常以 retcode 1400 明确拒绝（不会假装“没有公告”）。发公告/删公告走内核，可用。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_notice",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6772,7 +7039,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ set_group_announcement · 发群公告（别名）",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_group_announcement",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6855,7 +7122,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ del_group_notice · 删群公告",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_del_group_notice",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -6940,7 +7207,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ delete_group_notice · 删群公告（别名）",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_delete_group_notice",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "released",
@@ -7022,16 +7289,16 @@
       "post": {
         "tags": [
           "请求与通知",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_online_clients · 在线设备",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_online_clients · 在线设备",
+        "description": "**状态：已实现**\n\n通过原生多端服务读取，依赖当前 QQ build。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_online_clients",
         "x-apifox-folder": "请求与通知",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -7039,13 +7306,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_online_clients is not implemented by this endpoint: 需要 qun.qq.com web api 与账号 cookie。",
-                      "wording": "get_online_clients is not implemented by this endpoint: 需要 qun.qq.com web api 与账号 cookie。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -7081,7 +7348,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · get_risk_tips_info · 风控提示",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 qun.qq.com web api 与账号 cookie。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_risk_tips_info",
         "x-apifox-folder": "请求与通知",
         "x-apifox-status": "designing",
@@ -7134,16 +7401,38 @@
       "post": {
         "tags": [
           "请求与通知",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_vip_info · VIP 信息",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 OIDB 包。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_vip_info · VIP 信息",
+        "description": "**状态：已实现**\n\n通过原生资料服务读取，依赖当前 QQ build。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_vip_info",
         "x-apifox-folder": "请求与通知",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "integer",
+                    "description": "QQ 号"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -7151,13 +7440,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_vip_info is not implemented by this endpoint: 需要 OIDB 包。",
-                      "wording": "get_vip_info is not implemented by this endpoint: 需要 OIDB 包。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -7193,7 +7482,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_file_list · 群文件列表",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_file_list",
         "x-apifox-folder": "群文件",
         "x-apifox-status": "released",
@@ -7306,7 +7595,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ get_group_file_count · 群文件数量",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_file_count",
         "x-apifox-folder": "群文件",
         "x-apifox-status": "released",
@@ -7388,7 +7677,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ del_group_file · 删群文件",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_del_group_file",
         "x-apifox-folder": "群文件",
         "x-apifox-status": "released",
@@ -7477,7 +7766,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ create_group_file_folder · 建群文件夹",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_create_group_file_folder",
         "x-apifox-folder": "群文件",
         "x-apifox-status": "released",
@@ -7565,7 +7854,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ delete_group_file_folder · 删群文件夹",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_delete_group_file_folder",
         "x-apifox-folder": "群文件",
         "x-apifox-status": "released",
@@ -7649,7 +7938,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ rename_group_file_folder · 重命名群文件夹",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_rename_group_file_folder",
         "x-apifox-folder": "群文件",
         "x-apifox-status": "released",
@@ -7738,7 +8027,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ move_group_file · 移动群文件",
-        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_move_group_file",
         "x-apifox-folder": "群文件",
         "x-apifox-status": "released",
@@ -7836,7 +8125,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ upload_group_file · 上传群文件",
-        "description": "**状态：已实现**\n\n文件由 QQ 客户端自己上传（落进账号的媒体树再交 fileElement），不走 Highway；file 必须是本机已存在的路径。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n文件由 QQ 原生客户端上传；支持本机路径及 file://、base64://、data:、HTTP(S) 引用，先解析至本地缓存。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_upload_group_file",
         "x-apifox-folder": "群文件",
         "x-apifox-status": "released",
@@ -7936,13 +8225,13 @@
       "post": {
         "tags": [
           "群文件",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · upload_private_file · 私聊发文件",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：私聊文件路径还没有验证过；群文件上传可用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ upload_private_file · 私聊发文件",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_upload_private_file",
         "x-apifox-folder": "群文件",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
         "requestBody": {
           "required": true,
           "content": {
@@ -7976,7 +8265,7 @@
         },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -7984,13 +8273,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "upload_private_file is not implemented by this endpoint: 私聊文件路径还没有验证过；群文件上传可用。",
-                      "wording": "upload_private_file is not implemented by this endpoint: 私聊文件路径还没有验证过；群文件上传可用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -8023,13 +8312,13 @@
       "post": {
         "tags": [
           "群文件",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · get_group_file_url · 群文件下载链接",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：需要 OIDB 包，内核没有对应调用。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ get_group_file_url · 群文件下载链接",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_get_group_file_url",
         "x-apifox-folder": "群文件",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
         "requestBody": {
           "required": true,
           "content": {
@@ -8063,7 +8352,7 @@
         },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -8071,13 +8360,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
-                      "data": null,
-                      "message": "get_group_file_url is not implemented by this endpoint: 需要 OIDB 包，内核没有对应调用。",
-                      "wording": "get_group_file_url is not implemented by this endpoint: 需要 OIDB 包，内核没有对应调用。",
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -8113,7 +8402,7 @@
           "状态 · 已实现"
         ],
         "summary": "✅ send_like · 点赞",
-        "description": "**状态：已实现**\n\n有频控，短时间内重复会被 QQ 拒绝。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：已实现**\n\n有频控，短时间内重复会被 QQ 拒绝。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_send_like",
         "x-apifox-folder": "其它",
         "x-apifox-status": "released",
@@ -8197,16 +8486,38 @@
       "post": {
         "tags": [
           "其它",
-          "状态 · 未实现"
+          "状态 · 已实现"
         ],
-        "summary": "⚠️ 未实现 · set_qq_avatar · 设置头像",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：头像上传路径未验证。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "summary": "✅ set_qq_avatar · 设置头像",
+        "description": "**状态：已实现**\n\n走原生头像服务；修改前应确认目标账号。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_set_qq_avatar",
         "x-apifox-folder": "其它",
-        "x-apifox-status": "designing",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "description": "图片引用"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "统一信封；retcode=1400 明确拒绝",
+            "description": "统一信封；retcode=0 成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -8214,13 +8525,13 @@
                 },
                 "examples": {
                   "success": {
-                    "summary": "该名字仍会明确拒绝",
+                    "summary": "成功",
                     "value": {
-                      "status": "failed",
-                      "retcode": 1400,
+                      "status": "ok",
+                      "retcode": 0,
                       "data": null,
-                      "message": "set_qq_avatar is not implemented by this endpoint: 头像上传路径未验证。",
-                      "wording": "set_qq_avatar is not implemented by this endpoint: 头像上传路径未验证。",
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }
@@ -8256,7 +8567,7 @@
           "状态 · 未实现"
         ],
         "summary": "⚠️ 未实现 · fetch_cookie · 读取 cookie",
-        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：本协议端明确不读账号 cookie——这是设计边界，不是没做。\n\n`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "description": "**状态：未实现**\n\n这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：本协议端明确不读账号 cookie——这是设计边界，不是没做。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
         "operationId": "ob_fetch_cookie",
         "x-apifox-folder": "其它",
         "x-apifox-status": "designing",
@@ -8277,6 +8588,993 @@
                       "data": null,
                       "message": "fetch_cookie is not implemented by this endpoint: 本协议端明确不读账号 cookie——这是设计边界，不是没做。",
                       "wording": "fetch_cookie is not implemented by this endpoint: 本协议端明确不读账号 cookie——这是设计边界，不是没做。",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/get_msg_emoji_like": {
+      "post": {
+        "tags": [
+          "消息",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ get_msg_emoji_like · 消息表情回应列表（别名）",
+        "description": "**状态：已实现**\n\nget_message_like 别名。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_get_msg_emoji_like",
+        "x-apifox-folder": "消息",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "消息 ID"
+                  },
+                  "emoji_id": {
+                    "type": "string",
+                    "description": "表情 ID"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "message_id",
+                  "emoji_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/send_poke": {
+      "post": {
+        "tags": [
+          "消息",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ send_poke · 戳一戳",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_send_poke",
+        "x-apifox-folder": "消息",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "integer",
+                    "description": "QQ 号"
+                  },
+                  "group_id": {
+                    "type": "integer",
+                    "description": "省略时为好友"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/get_recent_contact": {
+      "post": {
+        "tags": [
+          "联系人",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ get_recent_contact · 最近会话",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_get_recent_contact",
+        "x-apifox-folder": "联系人",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "description": "1..100，默认 50"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": [],
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/set_restart": {
+      "post": {
+        "tags": [
+          "元信息",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ set_restart · 重启协议端",
+        "description": "**状态：已实现**\n\n需要监督启动器，只重启协议端。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_set_restart",
+        "x-apifox-folder": "元信息",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "delay": {
+                    "type": "integer",
+                    "description": "0..60000 毫秒；最少延迟 1000 毫秒"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": null,
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/set_msg_emoji_like": {
+      "post": {
+        "tags": [
+          "消息",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ set_msg_emoji_like · 设置表情回应",
+        "description": "**状态：已实现**\n\n原生接口可能因会话或 QQ build 返回 65011，不报告虚假成功。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_set_msg_emoji_like",
+        "x-apifox-folder": "消息",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "消息 ID"
+                  },
+                  "emoji_id": {
+                    "type": "string",
+                    "description": "表情 ID"
+                  },
+                  "set": {
+                    "type": "boolean",
+                    "description": "默认 true"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "message_id",
+                  "emoji_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/unset_msg_emoji_like": {
+      "post": {
+        "tags": [
+          "消息",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ unset_msg_emoji_like · 撤销表情回应",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_unset_msg_emoji_like",
+        "x-apifox-folder": "消息",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "消息 ID"
+                  },
+                  "emoji_id": {
+                    "type": "string",
+                    "description": "表情 ID"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "message_id",
+                  "emoji_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/set_group_reaction": {
+      "post": {
+        "tags": [
+          "消息",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ set_group_reaction · 群消息表情回应",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_set_group_reaction",
+        "x-apifox-folder": "消息",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "消息 ID"
+                  },
+                  "emoji_id": {
+                    "type": "string",
+                    "description": "表情 ID"
+                  },
+                  "is_add": {
+                    "type": "boolean",
+                    "description": "默认 true"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "message_id",
+                  "emoji_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/get_group_root_files": {
+      "post": {
+        "tags": [
+          "群文件",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ get_group_root_files · 列出群文件根目录",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_get_group_root_files",
+        "x-apifox-folder": "群文件",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_id": {
+                    "type": "integer",
+                    "description": "群号"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "group_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {
+                        "files": [],
+                        "folders": []
+                      },
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/get_group_files_by_folder": {
+      "post": {
+        "tags": [
+          "群文件",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ get_group_files_by_folder · 列出群文件目录",
+        "description": "**状态：已实现**\n\n自动翻页，上限 100 页并检测重复游标。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_get_group_files_by_folder",
+        "x-apifox-folder": "群文件",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_id": {
+                    "type": "integer",
+                    "description": "群号"
+                  },
+                  "folder_id": {
+                    "type": "string",
+                    "description": "目录标识"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "group_id",
+                  "folder_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {
+                        "files": [],
+                        "folders": []
+                      },
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/get_group_file_system_info": {
+      "post": {
+        "tags": [
+          "群文件",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ get_group_file_system_info · 群文件系统信息",
+        "description": "**状态：已实现**\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_get_group_file_system_info",
+        "x-apifox-folder": "群文件",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_id": {
+                    "type": "integer",
+                    "description": "群号"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "group_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/get_file": {
+      "post": {
+        "tags": [
+          "群文件",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ get_file · 取得文件并下载",
+        "description": "**状态：已实现**\n\n原生下载，64 MiB 上限，返回本地文件及 URL。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_get_file",
+        "x-apifox-folder": "群文件",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "description": "已观察消息或已列出群文件的标识"
+                  },
+                  "group_id": {
+                    "type": "integer",
+                    "description": "群号"
+                  },
+                  "message_id": {
+                    "type": "string",
+                    "description": "关联消息 ID"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "file_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {},
+                      "message": "",
+                      "wording": "",
+                      "echo": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "token 不对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "example": {
+                  "status": "failed",
+                  "retcode": 1403,
+                  "data": null,
+                  "message": "unauthorized: bad access_token",
+                  "wording": "unauthorized: bad access_token",
+                  "echo": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/get_private_file_url": {
+      "post": {
+        "tags": [
+          "群文件",
+          "状态 · 已实现"
+        ],
+        "summary": "✅ get_private_file_url · 私聊文件下载链接",
+        "description": "**状态：已实现**\n\nget_file 的 URL 封装。\n\nHTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。\n\n`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。\n\n鉴权：`Authorization: Bearer <token>` 或 `?access_token=<token>`（HTTP 与 WebSocket 都认）。",
+        "operationId": "ob_get_private_file_url",
+        "x-apifox-folder": "群文件",
+        "x-apifox-status": "released",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "description": "文件标识"
+                  },
+                  "message_id": {
+                    "type": "string",
+                    "description": "关联消息 ID"
+                  },
+                  "echo": {
+                    "description": "可选，原样回传（任意 JSON）"
+                  }
+                },
+                "required": [
+                  "file_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "统一信封；retcode=0 成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneBotEnvelope"
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "status": "ok",
+                      "retcode": 0,
+                      "data": {
+                        "url": "http://127.0.0.1:5151/api/file?path=..."
+                      },
+                      "message": "",
+                      "wording": "",
                       "echo": null
                     }
                   }

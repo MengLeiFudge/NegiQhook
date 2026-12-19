@@ -17,6 +17,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const { IncomingImages } = require('./lib/incoming-images');
 const { spawn, spawnSync, execFileSync } = require('child_process');
 
 const { createLogger, addTap } = require('./lib/log');
@@ -410,8 +411,21 @@ async function main() {
     token: options.bridgeToken,
     logger: logger.child('bridge')
   });
+  // Explicit per-profile, exact-build opt-in. Keep this separate from the
+  // tested-build table and network settings edited by the config page.
+  let allowedBuilds = [];
+  const buildPolicyFile = path.join(path.dirname(options.configFile), 'compatibility.json');
+  if (fs.existsSync(buildPolicyFile)) {
+    const policy = JSON.parse(fs.readFileSync(buildPolicyFile, 'utf8'));
+    if (!Array.isArray(policy.allowUntestedBuilds) || policy.allowUntestedBuilds.length > 32 ||
+        !policy.allowUntestedBuilds.every(value => typeof value === 'string' && /^\d+\.\d+\.\d+-\d+$/.test(value))) {
+      throw new Error('compatibility.json requires allowUntestedBuilds containing exact QQ builds');
+    }
+    allowedBuilds = policy.allowUntestedBuilds;
+    logger.warn('explicit local build opt-in: ' + allowedBuilds.join(', '));
+  }
   const core = new Core({
-    rpc, store, logger: logger.child('core'), allowUntested: options.allowUntested
+    rpc, store, logger: logger.child('core'), allowUntested: options.allowUntested, allowedBuilds
   });
   const satoriToken = () => networkConfig.satori.token || options.token;
   let satori = options.satori
@@ -452,6 +466,7 @@ async function main() {
     if (onebot) {
       for (const adapter of onebot.adapters) {
         if (adapter.sessions) onebotClients += adapter.sessions.size;
+        else if (adapter.session && adapter.listening) onebotClients++;
       }
     }
     return { satori: satori && satori.ws ? satori.ws.clients.size : 0, onebot: onebotClients };
@@ -1083,7 +1098,15 @@ async function main() {
     }
     if (onebot) onebot.lifecycle('disable');
   });
-  rpc.on('event', (event) => {
+  const mediaUrls = new IncomingImages({
+    fetchImages: messageId => core.call('get_message_images', { message_id: messageId }, 15000),
+    localUrl: file => options.uiPort ? `http://127.0.0.1:${options.uiPort}/api/file?path=${encodeURIComponent(file)}` : require('url').pathToFileURL(file).href,
+    logger: logger.child('media')
+  });
+  core.localFileUrl = file => options.uiPort ? `http://127.0.0.1:${options.uiPort}/api/file?path=${encodeURIComponent(file)}` : require('url').pathToFileURL(file).href;
+  core.hydrateMessage = event => mediaUrls.event(event);
+  let messageQueue = Promise.resolve();
+  const deliverKernelEvent = (event) => {
     store.applyEvent(event);
     if (ui) ui.onKernelEvent(event);
     if (event.type === 'message') {
@@ -1094,6 +1117,12 @@ async function main() {
     }
     if (satori) satori.onEvent(event);
     if (onebot) onebot.onEvent(event);
+  };
+  rpc.on('event', (event) => {
+    if (event.type !== 'message') { deliverKernelEvent(event); return; }
+    messageQueue = messageQueue.then(() => mediaUrls.event(event))
+      .then(deliverKernelEvent)
+      .catch(error => logger.warn('message delivery failed: ' + error.message));
   });
 
   try {
@@ -1173,6 +1202,10 @@ async function main() {
     }
     rpc.stop();
     setTimeout(() => process.exit(0), 100);
+  };
+  if(options.watch) core.restartEndpoint = delayMs => {
+    if(core.restartPending)return;core.restartPending=true;
+    setTimeout(shutdown,delayMs);
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);

@@ -20,8 +20,7 @@
 //   1. builds <profile>/app.package.json from QQ's current package.json
 //   2. writes <profile>/app.main.js, a generated entry that points at
 //      src/headless/app.main.js through Symbol.for('qqhook.root') (so the real
-//      directory is known even though Electron sees the logical path under
-//      QQ's resources/app)
+//      directory is known independently of Electron's application directory)
 //   3. copies the protocol bridge into <profile>
 //   4. writes <profile>/app.config.json (version/appid/QUA/ports/logs/data and
 //      the optional bridge write_budget)
@@ -582,10 +581,18 @@ const appLog = path.join(profile, 'app.log');
 const coreLog = path.join(profile, 'core.log');
 
 if (!headed) {
-  const packageCopy = Object.assign({}, pkg, { main: './app.main.js' });
+  // Newer Node versions resolve/stat main before opening it. Point at the real
+  // generated file, so startup does not depend on redirecting those stat calls.
+  const relativeMain = path.relative(path.dirname(packagePath), appMain);
+  const packageMain = path.isAbsolute(relativeMain)
+    ? './app.main.js' // Keep the legacy redirect for profiles on another volume.
+    : './' + relativeMain.split(path.sep).join('/');
+  if (path.isAbsolute(relativeMain)) {
+    log('note       profile is on another volume; using the legacy virtual main entry');
+  }
+  const packageCopy = Object.assign({}, pkg, { main: packageMain });
   fs.writeFileSync(appPackage, JSON.stringify(packageCopy, null, 2) + '\n');
-  // The entry is what Electron loads as resources/app/app.main.js. It hands the
-  // real directory to the source before Node resolves anything relative to it.
+  // Hand the profile directory to the source before it resolves its own files.
   const mainSource = path.join(ROOT, 'src', 'headless', 'app.main.js');
   fs.writeFileSync(appMain,
     "'use strict';\n" +
@@ -596,6 +603,7 @@ if (!headed) {
 
   const wrapperPath = path.join(versionsDir, version, 'resources', 'app', 'wrapper.node');
   const config = {
+    qq_exe: exe,
     qq_version: version,
     wrapper_path: fs.existsSync(wrapperPath) ? wrapperPath : '',
     appid: String(appidInfo.appid),
@@ -933,17 +941,21 @@ function stopEverything(reason, code) {
     process.exit(code || 0);
     return;
   }
-  const stopArgs = [path.join(ROOT, 'scripts', 'headless_stop.js'), '--profile', profile];
+  const stopArgs = [path.join(ROOT, 'scripts', 'headless_stop.js'), '--profile', profile, '--keep-launcher'];
   if (!withEndpoint) stopArgs.push('--keep-endpoint');
+  let stopFailed = false;
   try {
     const done = spawnSync(process.execPath, stopArgs, { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
     if (done.stdout) process.stdout.write(done.stdout);
     if (done.stderr) process.stderr.write(done.stderr);
+    stopFailed = !!done.error || done.status !== 0;
+    if (stopFailed) console.error('stop incomplete - use qq_stop.bat; see process errors above');
   } catch (e) {
+    stopFailed = true;
     console.error('stop failed: ' + e.message + '  - use qq_stop.bat');
   }
   releaseLaunchLock();
-  process.exit(code || 0);
+  process.exit(code || (stopFailed ? 1 : 0));
 }
 
 function imageRunning(pid, image) {

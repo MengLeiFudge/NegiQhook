@@ -13,8 +13,8 @@ Windows x64 上的 QQNT 无头注入桥 + 独立协议端。它把 QQ 主进程�
   - OneBot v11：HTTP 动作服务端、WS 服务端、HTTP 上报、反向 WS；支持 array/string 消息格式、心跳、按网络上报告自身消息。
   - 默认**不监听任何协议端口**；在 `/config` 里打开并保存后才开始监听，配置落盘、重启仍生效。
 - **调试界面**：`/` 状态与报文调试台，`/chat` QQ 式聊天界面，`/config` NapCat 风格网络配置。页面与控制台都走本地回环，写操作要显式 `allow_write`。
-- **媒体**：图片引用支持本地路径、`file://`、`base64://`、`data:`、`http(s)`，协议端解析成内容寻址缓存后再交给内核；文件发送只接受本机已有路径。
-- **不碰数据库**：消息来自内核回调，协议端只在内存里缓存启动后见过的消息。
+- **媒体**：图片与文件引用支持本地路径、`file://`、`base64://`、`data:`、`http(s)`，协议端解析到本地缓存后交给内核。入站图片优先通过 QQ 原生下载取得文件；支持合并转发消息的图片节点。
+- **消息读取**：消息来自内核回调；消息 ID 与引用定位信息持久保存，内存缓存缺失时通过 QQ 原生接口精确读取。已过期或不可取得的消息明确返回失败。
 
 ## 架构
 
@@ -50,7 +50,8 @@ qq_start.bat
 - `build.bat`：`bin\qqhook.dll`、`bin\qqinject.exe`。
 - `build_boot.bat`：`bin\headless\appinit.dll`。
 - `qq_start.bat`：无头启动 + 登录 + 协议端 + 控制台。第一次会下载 QQ 并打印二维码；之后用 `qqclient\headless\account.json` 里的账号快速登录。
-- 官方 CDN 对部分非浏览器客户端会 403：用浏览器存下安装包后 `qq_start.bat --qq-file <安装包>`，或加 `--allow-mirror` 走核对过 sha256 的社区镜像；代理用 `--proxy http://host:port`。
+- 下载器先读取官方配置，再按 QQ 官网的流程请求临时下载链接，解决直接使用配置中地址产生的 HTTP 403。链接每次获取，不写死会过期的查询参数。代理用 `--proxy http://host:port`；服务不可用时仍可用 `--qq-file <安装包>` 或显式 `--allow-mirror`。
+- 根目录 `start.bat` 是 `qq_start.bat` 的快捷入口；`qqproto\start.bat` 只启动协议端。启动失败会保留错误并返回实际退出码。
 - 启动后打开 `http://127.0.0.1:5151/`；协议端口在 `http://127.0.0.1:5151/config` 里开启。默认 token 为 `testtoken123`，可在配置页改。
 
 也可以单独跑协议端（不启动 QQ）：
@@ -61,6 +62,8 @@ qqproto\start.bat
 
 ## 文档
 
+- [协议与稳定性改动](docs/protocol-stability.md)：启动停止、OneBot 事件、媒体、重连及验证范围。
+- [测试说明](test/README.md)：离线回归、可选浏览器检查与原生客户端验证边界。
 - [HANDBOOK.md](HANDBOOK.md)：完整手册。无头原理、有头/托盘模式、协议字段、配置项、安全边界和真机结论都在这里。
 - [docs/api/README.md](docs/api/README.md)：OneBot v11 与 Satori 的接口总表；同目录有两份可直接导入 Apifox 的 OpenAPI 3.0 文件。由 `node scripts\gen_api_docs.js` 生成。
 
@@ -78,7 +81,7 @@ qqproto         独立协议端：core、Satori、OneBot v11、调试/聊天/配
 docs\api        生成的接口文档
 ```
 
-QQ 客户端、运行数据（`qqproto/data/`、`qqclient/`）、本地 token、离线测试套件、真机探针和示例 bot 都不在这个仓库里。离线测试所在路径见 `HANDBOOK.md`，但对应的测试文件不在公开仓库内。
+QQ 客户端、运行数据（`qqproto/data/`、`qqclient/`）、本地 token、真机探针和示例 bot 不在仓库内。`test/` 提供可独立运行的离线回归测试；依赖已准备 QQ 客户端的用例会在客户端不存在时跳过。
 
 ## 安全边界
 

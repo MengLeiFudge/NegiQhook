@@ -40,6 +40,7 @@ class MessageUnique {
         const numeric = Number(id);
         if (!Number.isSafeInteger(numeric) || !entry || entry.length < 2) continue;
         const record = { peerKey: String(entry[0]), nativeId: String(entry[1]) };
+        if(entry[2]&&typeof entry[2]==='object'&&entry[2].message_id&&entry[2].sequence)record.replyRoot={message_id:String(entry[2].message_id),sequence:String(entry[2].sequence)};
         this.byId.set(numeric, record);
         this.byNative.set(this.key(record.peerKey, record.nativeId), numeric);
         this.order.push(numeric);
@@ -67,7 +68,7 @@ class MessageUnique {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
       const map = {};
       for (const [id, entry] of this.byId) {
-        map[String(id)] = [entry.peerKey, entry.nativeId];
+        map[String(id)] = entry.replyRoot ? [entry.peerKey, entry.nativeId, entry.replyRoot] : [entry.peerKey, entry.nativeId];
       }
       fs.writeFileSync(this.file, JSON.stringify({ next: this.next, map }));
     } catch (error) {
@@ -94,6 +95,15 @@ class MessageUnique {
     }
     this.scheduleSave();
     return id;
+  }
+
+  rememberReply(peerKey, nativeId, rootId, sequence) {
+    if(!rootId||!sequence||String(sequence)==='0')return;
+    const id=this.createUniqueMsgId(peerKey,nativeId),entry=this.byId.get(id);
+    if(!entry)return;
+    if(entry.replyRoot?.message_id===String(rootId)&&entry.replyRoot?.sequence===String(sequence))return;
+    entry.replyRoot={message_id:String(rootId),sequence:String(sequence)};
+    this.scheduleSave();
   }
 
   resolve(id) {

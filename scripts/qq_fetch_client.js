@@ -18,27 +18,25 @@
 //   2. resolve - pcConfig.json is the file the official download page itself
 //      reads (qq-web.cdn-go.cn, with the im.qq.com proxy as its fallback) and it
 //      gives version/updateDate plus the installer URL per architecture.
-//   3. download - curl.exe from System32 with --retry and resume into a .part;
+//   3. resolve the temporary download URL with the official website's public
+//      URL-signing API. The unsigned QQNTV2 config URL otherwise returns 403.
+//   4. download - curl.exe from System32 with --retry and resume into a .part;
 //      --qq-file skips the network entirely.
-//   4. verify - sha256 of the package against --expect-sha256, or against the
+//   5. verify - sha256 of the package against --expect-sha256, or against the
 //      digest the mirror publishes for its own asset. Nothing is unpacked over a
 //      mismatch.
-//   5. extract - a 7-Zip binary if one can be found, which is how NapCat's own
+//   6. extract - a 7-Zip binary if one can be found, which is how NapCat's own
 //      release workflow unpacks this exact package (7z x -y -o<dir> QQ_*.exe);
 //      otherwise, and only with --allow-installer, the package's own silent
 //      switches. Every attempt is judged by the tree it leaves behind, never by
 //      its exit code.
-//   6. assemble - move that tree into --into and prune what this repo has no
+//   7. assemble - move that tree into --into and prune what this repo has no
 //      business running (LiteLoaderQQNT*, beacon_report.log).
 //
-// Why the fallbacks exist: on 2026-10-27 the official CDN refused every
-// non-browser client this machine tried - qqdl.gtimg.cn answers 403 for
-// /qqfile/QQNTV2/... to curl (Schannel), to Node https, to WinHTTP and even
-// through the local proxy, while the same host happily serves its older
-// /qqfile/qq/PCQQ/ path. So --qq-file (save it in a browser yourself) and
-// --allow-mirror (Rodert/qq-versions, a community mirror of the identical
-// official installer, which is what NapCat's CI pulls and which publishes a
-// sha256 per asset we verify before use) are first-class, not hacks.
+// The current im.qq.com frontend POSTs the configured URL to GetSign before
+// downloading. This is download-link authorization, separate from QQ message
+// signing. Refresh it at download time rather than persisting an expiring URL.
+// --qq-file and --allow-mirror remain available if an official service is down.
 //
 // Nothing here touches "C:\\Program Files\\Tencent\\QQNT" unless --into points at
 // it, and no running QQ is killed.
@@ -57,6 +55,7 @@ const CONFIG_URLS = [
   'https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json',
   'https://im.qq.com/proxy/domain/qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json'
 ];
+const DOWNLOAD_SIGN_URL = 'https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign';
 const ARCH_FIELDS = { x64: 'ntDownloadX64Url', x86: 'ntDownloadUrl', arm64: 'ntDownloadARMUrl' };
 
 // Community mirror of the official packages. GitHub's API publishes a sha256
@@ -117,7 +116,7 @@ function curlExe() {
   return fs.existsSync(system) ? system : 'curl';
 }
 
-// GET a small body as text. Returns { text } or { error }.
+// Fetch a small body as text. Returns { text } or { error }.
 function fetchText(url, opts = {}) {
   const fetch = (opts.proxy ? ['-x', opts.proxy] : []);
   const args = fetch.concat([
@@ -125,6 +124,11 @@ function fetchText(url, opts = {}) {
     '-A', UA,
     '--header', 'Accept: ' + (opts.accept || 'application/json, text/plain, */*')
   ]);
+  if (opts.method) args.push('--request', opts.method);
+  for (const [name, value] of Object.entries(opts.headers || {})) {
+    args.push('--header', name + ': ' + value);
+  }
+  if (opts.body !== undefined) args.push('--data-binary', String(opts.body));
   args.push(url);
   const sec = opts.timeoutSec || 30;
   const res = (opts.run || run)(curlExe(), args, { timeoutMs: sec * 1000 + 5000 });
@@ -313,6 +317,39 @@ function officialPackage(opts) {
     };
   }
   return { error: 'no official download config (' + last + ')' };
+}
+
+// Matches the current public im.qq.com download button. The returned query is
+// temporary: keep it in memory and omit it from logs and the install report.
+function officialDownloadUrl(url, opts = {}) {
+  const fetch = opts.fetch || fetchText;
+  const got = fetch(DOWNLOAD_SIGN_URL, Object.assign({}, opts, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-oidb': JSON.stringify({ uint32_command: '0x9b8e', uint32_service_type: 1 })
+    },
+    body: JSON.stringify({ url })
+  }));
+  if (got.error) return { error: 'download URL API: ' + got.error };
+  let data;
+  try { data = JSON.parse(got.text); } catch (e) {
+    return { error: 'download URL API returned invalid JSON' };
+  }
+  if (!data || data.retcode !== 0 || !data.data || typeof data.data.url !== 'string') {
+    return { error: 'download URL API returned no successful URL' };
+  }
+  try {
+    const original = new URL(url);
+    const resolved = new URL(data.data.url);
+    if (resolved.protocol !== 'https:' || resolved.host !== original.host ||
+        resolved.pathname !== original.pathname || resolved.username || resolved.password) {
+      return { error: 'download URL API changed the package host or path' };
+    }
+    return { url: resolved.href };
+  } catch (e) {
+    return { error: 'download URL API returned an invalid URL' };
+  }
 }
 
 // 9.9.36 is newer than 9.9.9, so compare numbers, not strings.
@@ -821,7 +858,10 @@ async function packageBytes(candidate, o) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
   } catch (e) { /* the download reports what it could not create */ }
-  o.log('downloading ' + candidate.url);
+  const visibleUrl = new URL(candidate.url);
+  visibleUrl.search = '';
+  visibleUrl.hash = '';
+  o.log('downloading ' + visibleUrl.href);
   const got = o.download(candidate.url, file, {
     proxy: o.proxy,
     timeoutSec: o.timeoutSec,
@@ -935,7 +975,18 @@ async function ensureInstall(input = {}) {
       official = null;
     } else {
       log('official ' + official.version + ' (' + official.updateDate + ') ' + official.name);
-      candidates.push(Object.assign({}, official, { file: path.join(cache, official.name) }));
+      const resolved = officialDownloadUrl(official.url, {
+        proxy: options.proxy, timeoutSec: 30, fetch: deps.fetch
+      });
+      if (resolved.error) {
+        log(resolved.error + '; trying the original config URL');
+      } else {
+        log('official download URL refreshed through the website API');
+      }
+      candidates.push(Object.assign({}, official, {
+        url: resolved.url || official.url,
+        file: path.join(cache, official.name)
+      }));
     }
     if (options.allowMirror) {
       const mirror = mirrorPackage({
@@ -1177,6 +1228,7 @@ async function main(argv) {
 module.exports = {
   ARCH_FIELDS,
   CONFIG_URLS,
+  DOWNLOAD_SIGN_URL,
   EXTRACTOR_PKG,
   MIRROR_API,
   NPM_META,
@@ -1204,6 +1256,7 @@ module.exports = {
   mirrorPackage,
   moveInto,
   officialPackage,
+  officialDownloadUrl,
   packageBytes,
   parseArgs,
   pruneInstall,

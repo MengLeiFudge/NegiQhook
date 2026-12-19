@@ -6,8 +6,9 @@
 //   ...\resources\app\package.json  -> <dll dir>\app.package.json
 //   ...\resources\app\app.main.js   -> <dll dir>\app.main.js
 //
-// The package copy only changes "main" to ./app.main.js; Electron loads our
-// main instead of QQ's UI. No QQ file is modified. We hook CreateFileW and the
+// The package copy points "main" at the generated profile entry; the legacy
+// resources/app/app.main.js alias is still supported. No QQ file is modified.
+// We hook CreateFileW and the
 // file-attribute queries in the main module immediately. QQNT.dll (which hosts
 // Node/Electron and does the actual read) is loaded later, so it is patched
 // from wrapped LoadLibrary* calls and by a short polling fallback.
@@ -371,7 +372,8 @@ const wchar_t* RedirectedPath(const wchar_t* file_name) {
     if (file_name == nullptr) {
         return nullptr;
     }
-    if (EndsWithPath(file_name, L"resources\\app\\app.main.js")) {
+    if (EndsWithPath(file_name, L"resources\\app\\app.main.js") ||
+        EndsWithPath(file_name, g_target_main.c_str())) {
         return g_target_main.c_str();
     }
     if (g_package_redirect_armed.load(std::memory_order_relaxed) &&
@@ -520,7 +522,8 @@ HANDLE WINAPI HookedCreateFileW(LPCWSTR file_name, DWORD access, DWORD share,
     }
     TraceApi(L"CreateFileW", file_name);
     if (file_name != nullptr) {
-        if (EndsWithPath(file_name, L"resources\\app\\app.main.js")) {
+        if (EndsWithPath(file_name, L"resources\\app\\app.main.js") ||
+            EndsWithPath(file_name, g_target_main.c_str())) {
             if (!g_main_served.exchange(true)) {
                 WriteLog("create: app.main.js -> app.main.js");
             }

@@ -46,13 +46,13 @@ const OB_ACTIONS = [
     { can_send: true, reason: '', status: 'available' }),
   A('can_send_image', '元信息', '能否发图片', [],
     { can_send: true, reason: '', status: 'available', detail: 'image sends take a local file path' },
-    '图片只接受本机已存在的文件路径（或收图事件里的 path），url / base64 会被拒绝。'),
+    '图片支持本机路径、file://、base64://、data: 和 HTTP(S) 地址。'),
   A('can_send_record', '元信息', '能否发语音', [],
     { can_send: false, reason: 'voice upload is not implemented by this endpoint', status: 'unavailable' },
     '语音上传没做，这个查询会如实回答不可用。'),
   A('can_get_http_file', '元信息', '能否下载文件', [],
-    { can_get: false, reason: 'file download is not implemented by this endpoint', status: 'unavailable' },
-    '本协议端不做媒体下载。'),
+    { can_get: true, reason: '', status: 'available' },
+    '已观察消息文件与已列出的群文件通过 QQ 原生接口下载，上限 64 MiB，返回本地 HTTP 地址。'),
   A('can_handle_url_unsafe_tags', '元信息', '是否处理 url 危险标签', [],
     { can_handle: false, reason: 'not implemented by this endpoint', status: 'unavailable' }),
 
@@ -90,8 +90,8 @@ const OB_ACTIONS = [
     P('delete_both', 'boolean', false, '双向删除，默认 true')
   ], {}, '危险写操作，HANDBOOK 里列为只能手动触发。'),
   NO('get_stranger_list', '联系人', '陌生人列表', 'QQNT 内核没有对应的陌生人列表调用。'),
-  NO('get_recent_groups', '联系人', '最近群组', 'QQNT 内核没有对应的最近群组调用。'),
-  NO('get_friend_profiles', '联系人', '好友资料批量', 'QQNT 内核没有对应的批量资料调用。'),
+  A('get_recent_groups', '联系人', '最近群组', [P('count','integer',false,'最多 100 条，默认 50')], [], '从原生最近会话中过滤群组。'),
+  A('get_friend_profiles', '联系人', '好友资料批量', [P('user_ids','array',true,'1..100 个 QQ 号')], [], '组合用户资料查询，原生错误直接返回。'),
 
   // -- messaging ----------------------------------------------------------
   A('send_private_msg', '消息', '发送私聊消息', [
@@ -99,13 +99,13 @@ const OB_ACTIONS = [
     P('message', 'message', true, '消息内容：段数组或 CQ 码字符串', [{ type: 'text', data: { text: 'hello' } }]),
     P('auto_escape', 'boolean', false, 'message 是字符串时按纯文本处理，不解析 CQ 码')
   ], { message_id: 1234, real_id: '7701602212777096975', time: 1793169000 },
-    '发送只支持 text / at / image（本机路径）；record、video、file、reply、face 等会在到达内核前被拒（retcode 1400）。', { user_id: 10000002, message: 'hello' }),
+    '支持 text / at / image / file / reply / face；语音与视频仍明确拒绝。', { user_id: 10000002, message: 'hello' }),
   A('send_group_msg', '消息', '发送群消息', [
     P('group_id', 'integer', true, '群号', 123456789),
     P('message', 'message', true, '消息内容：段数组或 CQ 码字符串', [{ type: 'text', data: { text: 'hello' } }]),
     P('auto_escape', 'boolean', false, 'message 是字符串时按纯文本处理')
   ], { message_id: 1235, real_id: '7701602212777096976', time: 1793169001 },
-    '发送只支持 text / at / image（本机路径）。', { group_id: 123456789, message: 'hello' }),
+    '支持 text / at / image / file / reply / face；图片与文件引用先解析为本地缓存。', { group_id: 123456789, message: 'hello' }),
   A('send_msg', '消息', '发送消息（自动判断私聊/群）', [
     P('message_type', 'string', false, 'private | group；省略时按有没有 group_id 判断'),
     P('user_id', 'integer', false, '私聊对象，message_type=private 时必填', 10000002),
@@ -113,10 +113,10 @@ const OB_ACTIONS = [
     P('message', 'message', true, '消息内容', [{ type: 'text', data: { text: 'hello' } }]),
     P('auto_escape', 'boolean', false, 'message 是字符串时按纯文本处理')
   ], { message_id: 1236, real_id: '7701602212777096977', time: 1793169002 },
-    '发送只支持 text / at / image（本机路径）。'),
+    '支持 text / at / image / file / reply / face。'),
   A('get_msg', '消息', '按 message_id 取消息', [P('message_id', 'integer', true, '数字 id（本端映射表）或原生 64 位 msgId', 1234)],
     { post_type: 'message', message_type: 'private', sub_type: 'friend', time: 1793169000, self_id: 10000001, user_id: 10000002, target_id: 10000002, message: [{ type: 'text', data: { text: 'hello' } }], raw_message: 'hello', font: 0, sender: { user_id: 10000002, nickname: '测试好友', card: '' }, message_id: 1234, real_id: '7701602212777096975' },
-    '只能取本进程启动后见过的消息（内存缓存），不读 QQ 数据库。'),
+    '优先缓存，缺失时按持久会话及引用定位调用 QQ 原生接口精确读取；原生 64 位 id 应传字符串，过期内容返回失败。'),
   A('get_group_msg_history', '消息', '群历史（缓存）', [
     P('group_id', 'integer', true, '群号', 123456789),
     P('count', 'integer', false, '条数，默认 20，上限 100'),
@@ -165,9 +165,9 @@ const OB_ACTIONS = [
   A('send_group_forward_msg', '消息', '发送群合并转发', [
     P('group_id', 'integer', true, '群号', 123456789),
     P('message_id', 'integer', false, '要转发的消息 id（与 messages 二选一）'),
-    P('messages', 'array', false, '节点数组，item.message_id 指向本端见过的消息')
+    P('messages', 'array', false, '引用节点或 type=node 的自定义节点，data.content 为段数组')
   ], { message_id: 1237, real_id: '7701602212777096978', forwarded: ['7701602212777096975'] },
-    '转发由 QQ 内核复制原消息，不是本端重建节点；node 内容列表不支持。'),
+    '自定义节点先经 QQ 原生暂存会话准备，再生成合并记录；发送完成需要原生确认，超时表示投递结果未知。'),
   A('send_private_forward_msg', '消息', '发送私聊合并转发', [
     P('user_id', 'integer', true, 'QQ 号', 10000002),
     P('message_id', 'integer', false, '要转发的消息 id'),
@@ -180,17 +180,17 @@ const OB_ACTIONS = [
   A('ocr_image', '消息', '图片 OCR', [P('image', 'string', false, '本机图片路径（或 file/url）', 'D:/pic/a.png')],
     {}, '走内核 OCR，真机需自行确认该 build 的返回。'),
   A('image_ocr', '消息', '图片 OCR（ocr_image 别名）', [P('image', 'string', false, '本机图片路径', 'D:/pic/a.png')]),
-  NO('get_forward_msg', '消息', '读取合并转发', '需要读本地消息数据库，本项目明确不读库。'),
-  NO('get_forward_msg_single', '消息', '读取单条转发', '需要读本地消息数据库，本项目明确不读库。'),
+  A('get_forward_msg', '消息', '读取合并转发', [P('message_id','string',false,'消息 ID；也可传 forward_id 或 id 资源标识')], {messages:[]}, '通过 QQ 原生 getMultiMsg 读取并补齐图片。'),
+  A('get_forward_msg_single', '消息', '读取合并转发中的单条节点', [P('message_id','string',false,'消息 ID 或资源标识参数'),P('index','integer',false,'从 0 起的节点索引')], {}, 'get_forward_msg 的节点选择封装。'),
   NO('get_essence_msg_list', '消息', '群精华列表', '内核读不到精华列表（promise 不落地），只能走 qun.qq.com web api；设置/取消精华可用。'),
   NO('get_group_essence', '消息', '群精华列表（别名）', '同 get_essence_msg_list：列表读不到，设置/取消可用。'),
-  NO('get_collection_list', '消息', '收藏列表', '需要读本地消息数据库，本项目明确不读库。'),
-  NO('get_message_like', '消息', '消息点赞列表', '需要 OIDB 包，内核没有对应调用。'),
+  A('get_collection_list', '消息', '收藏列表', [P('count','integer',false,'1..100，默认 20'),P('timestamp','string',false,'翻页时间，默认 0')], {}, '通过原生收藏服务读取，依赖当前 QQ build。'),
+  A('get_message_like', '消息', '消息表情回应列表', [P('message_id','string',true,'消息 ID'),P('emoji_id','string',true,'表情 ID'),P('count','integer',false,'默认 20')], {}, '通过原生接口读取，支持 cookie 翻页；原生失败保持错误。'),
   NO('get_ocr_languages', '消息', 'OCR 语言列表', 'QQNT 内核没有对应调用。'),
-  NO('query_ocr', '消息', 'OCR 查询', 'QQNT 内核没有对应调用。'),
-  NO('friend_poke', '消息', '戳好友', 'QQNT 内核没有对应调用。'),
-  NO('group_poke', '消息', '戳群成员', 'QQNT 内核没有对应调用。'),
-  NO('poke', '消息', '戳一戳', 'QQNT 内核没有对应调用。'),
+  A('query_ocr', '消息', 'OCR 查询', [P('image','string',true,'本机图片路径')], {}, 'ocr_image 别名。'),
+  A('friend_poke', '消息', '戳好友', [P('user_id','integer',true,'QQ 号')], {}, '调用 QQ 原生戳一戳接口。'),
+  A('group_poke', '消息', '戳群成员', [P('group_id','integer',true,'群号'),P('user_id','integer',true,'成员 QQ 号')], {}),
+  A('poke', '消息', '戳一戳', [P('user_id','integer',true,'QQ 号'),P('group_id','integer',false,'省略时为好友')], {}, 'send_poke 别名。'),
   NO('send_dms_msg', '消息', '私信频道消息', 'QQNT 内核没有对应调用。'),
   NO('send_gms_msg', '消息', '群频道消息', 'QQNT 内核没有对应调用。'),
   NO('push_msg', '消息', '主动推送', 'QQNT 内核没有对应调用。'),
@@ -257,7 +257,7 @@ const OB_ACTIONS = [
   NO('get_discussion', '群管理', '讨论组信息', 'QQNT 内核没有对应调用。'),
   NO('get_forum', '群管理', '论坛/频道', 'QQNT 内核没有对应调用。'),
   NO('get_group_honor_info', '群管理', '群荣誉', '需要 OIDB 包。'),
-  NO('get_group_member_profile', '群管理', '群成员详细资料', '需要 OIDB 包。'),
+  A('get_group_member_profile', '群管理', '群成员资料', [P('group_id','integer',true,'群号'),P('user_id','integer',true,'成员 QQ 号')], {}, 'get_group_member_info 别名，不额外提供未实现的资料字段。'),
   NO('send_group_sign', '群管理', '群签到', '需要 OIDB 包。'),
   NO('get_school_clockin', '群管理', '校园打卡', '需要 qun.qq.com web api 与账号 cookie。'),
   NO('get_banned_groups', '群管理', '被封群列表', '需要 qun.qq.com web api 与账号 cookie。'),
@@ -326,9 +326,9 @@ const OB_ACTIONS = [
     P('group_id', 'integer', true, '群号', 123456789),
     P('notice_id', 'string', true, '公告 id', 'notice-1')
   ], {}),
-  NO('get_online_clients', '请求与通知', '在线设备', '需要 qun.qq.com web api 与账号 cookie。'),
+  A('get_online_clients', '请求与通知', '在线设备', [], {}, '通过原生多端服务读取，依赖当前 QQ build。'),
   NO('get_risk_tips_info', '请求与通知', '风控提示', '需要 qun.qq.com web api 与账号 cookie。'),
-  NO('get_vip_info', '请求与通知', 'VIP 信息', '需要 OIDB 包。'),
+  A('get_vip_info', '请求与通知', 'VIP 信息', [P('user_id','integer',true,'QQ 号')], {}, '通过原生资料服务读取，依赖当前 QQ build。'),
 
   // -- group files ---------------------------------------------------------
   A('get_group_file_list', '群文件', '群文件列表', [
@@ -374,13 +374,13 @@ const OB_ACTIONS = [
     P('folder', 'string', false, '目标目录 id（或 folder_id）', '/'),
     P('upload_file', 'boolean', false, '默认 true；false（只登记不上传）会被明确拒绝')
   ], { file_id: 'file-2', message_id: 1239, file_name: 'a.txt', file_size: 12 },
-    '文件由 QQ 客户端自己上传（落进账号的媒体树再交 fileElement），不走 Highway；file 必须是本机已存在的路径。'),
-  NO('upload_private_file', '群文件', '私聊发文件', '私聊文件路径还没有验证过；群文件上传可用。', [
+    '文件由 QQ 原生客户端上传；支持本机路径及 file://、base64://、data:、HTTP(S) 引用，先解析至本地缓存。'),
+  A('upload_private_file', '群文件', '私聊发文件', [
     P('user_id', 'integer', true, 'QQ 号'),
     P('file', 'string', true, '本机文件路径'),
     P('name', 'string', false, '显示名')
   ]),
-  NO('get_group_file_url', '群文件', '群文件下载链接', '需要 OIDB 包，内核没有对应调用。', [
+  A('get_group_file_url', '群文件', '群文件下载链接', [
     P('group_id', 'integer', true, '群号'),
     P('file_id', 'string', true, '文件 id'),
     P('busid', 'integer', false, 'busid')
@@ -392,9 +392,24 @@ const OB_ACTIONS = [
     P('times', 'integer', false, '次数，默认 1（也认 count）'),
     P('group_id', 'integer', false, '群号（群点赞入口）')
   ], {}, '有频控，短时间内重复会被 QQ 拒绝。'),
-  NO('set_qq_avatar', '其它', '设置头像', '头像上传路径未验证。'),
+  A('set_qq_avatar', '其它', '设置头像', [P('file','string',true,'图片引用')], null, '走原生头像服务；修改前应确认目标账号。'),
   NO('fetch_cookie', '其它', '读取 cookie', '本协议端明确不读账号 cookie——这是设计边界，不是没做。')
 ];
+
+OB_ACTIONS.push(
+  A('get_msg_emoji_like','消息','消息表情回应列表（别名）',[P('message_id','string',true,'消息 ID'),P('emoji_id','string',true,'表情 ID')],{},'get_message_like 别名。'),
+  A('send_poke','消息','戳一戳',[P('user_id','integer',true,'QQ 号'),P('group_id','integer',false,'省略时为好友')],{}),
+  A('get_recent_contact','联系人','最近会话',[P('count','integer',false,'1..100，默认 50')],[]),
+  A('set_restart','元信息','重启协议端',[P('delay','integer',false,'0..60000 毫秒；最少延迟 1000 毫秒')],null,'需要监督启动器，只重启协议端。'),
+  A('set_msg_emoji_like','消息','设置表情回应',[P('message_id','string',true,'消息 ID'),P('emoji_id','string',true,'表情 ID'),P('set','boolean',false,'默认 true')],{},'原生接口可能因会话或 QQ build 返回 65011，不报告虚假成功。'),
+  A('unset_msg_emoji_like','消息','撤销表情回应',[P('message_id','string',true,'消息 ID'),P('emoji_id','string',true,'表情 ID')],{}),
+  A('set_group_reaction','消息','群消息表情回应',[P('message_id','string',true,'消息 ID'),P('emoji_id','string',true,'表情 ID'),P('is_add','boolean',false,'默认 true')],{}),
+  A('get_group_root_files','群文件','列出群文件根目录',[P('group_id','integer',true,'群号')],{files:[],folders:[]}),
+  A('get_group_files_by_folder','群文件','列出群文件目录',[P('group_id','integer',true,'群号'),P('folder_id','string',true,'目录标识')],{files:[],folders:[]},'自动翻页，上限 100 页并检测重复游标。'),
+  A('get_group_file_system_info','群文件','群文件系统信息',[P('group_id','integer',true,'群号')],{}),
+  A('get_file','群文件','取得文件并下载',[P('file_id','string',true,'已观察消息或已列出群文件的标识'),P('group_id','integer',false,'群号'),P('message_id','string',false,'关联消息 ID')],{},'原生下载，64 MiB 上限，返回本地文件及 URL。'),
+  A('get_private_file_url','群文件','私聊文件下载链接',[P('file_id','string',true,'文件标识'),P('message_id','string',false,'关联消息 ID')],{url:'http://127.0.0.1:5151/api/file?path=...'},'get_file 的 URL 封装。')
+);
 
 // ---------------------------------------------------------------------------
 // Satori tables
@@ -703,7 +718,7 @@ function obOperation(action) {
     implemented
       ? 'HTTP 与 WebSocket 都可以调用；HTTP 失败也返回 200，成功与否看 `retcode`。'
       : '这个动作仍然会路由并回答，但只会返回 retcode 1400 和原因；原因：' + action.reason,
-    '`echo` 原样回传。消息段发送只支持 text / at / image（本机路径）。',
+    '`echo` 原样回传。发送段支持 text / at / image / file / reply / face；record 和 video 仍拒绝。',
     TOKEN_NOTE
   ].filter(Boolean).join('\n\n');
 
@@ -780,8 +795,8 @@ function buildOneBotDoc() {
         'QQNT 注入桥的独立协议端，OneBot v11 面。HTTP 动作服务端默认 `--ob-port 3000`（副本实例 3100），另有独立 WebSocket 服务端 `--ob-ws-port 3001`（副本 3101）、HTTP 上报与反向 WS。',
         `本文件覆盖 ${OB_ACTIONS.length} 个动作名：**${okCount} 个可用**，**${refusedCount} 个明确拒绝**（返回 retcode 1400 并带原因，不是 404 装死）。`,
         'HTTP 调用方式：`POST /{action}`，JSON body 就是参数；也支持 `GET /{action}?参数` 与 `POST /` 带 `{action, params, echo}`。动作失败 HTTP 仍是 200，必须看 `retcode`。',
-        '消息段：发送只支持 text / at / image（本机路径）；record、video、file、json、forward、reply、face、mface 等发送会在到达内核前被拒。接收方向支持全部段并附带 path/md5 等信息。',
-        '事件：`message`、`message_sent`（默认不广播）、`notice`（group_recall/friend_recall/offline）、`request`、`meta_event`（lifecycle/heartbeat）。详见仓库 HANDBOOK 的事件格式一节。',
+        '消息段：发送支持 text / at / image / file / reply / face。图片和文件引用先转为本地缓存；语音、视频和其他未支持段仍拒绝。接收方向保留可用段与 path/md5 等信息。',
+        '事件：`message`、`message_sent`（默认不广播）、`notice`（group_recall/friend_recall/group_increase/group_decrease/group_admin/notify.poke/offline）、`request`、`meta_event`（lifecycle/heartbeat）。详见仓库 HANDBOOK 与协议稳定性说明。',
         TOKEN_NOTE,
         GENERATED
       ].join('\n\n')

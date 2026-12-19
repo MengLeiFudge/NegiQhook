@@ -31,6 +31,7 @@ function toMessageEvent(event, ctx) {
   const segments = toOneBotSegments(event.elements, {
     unique,
     peerKey,
+    messageId: event.message_id,
     store,
     groupId: isGroup ? event.group_id : ''
   });
@@ -77,7 +78,6 @@ function toMessageEvent(event, ctx) {
     post_type: 'message',
     message_type: 'private',
     sub_type: isSelf ? 'self' : (isFriend ? 'friend' : 'other'),
-    group_id: 0,
     user_id: senderUin,
     target_id: num(event.peer_uin) || senderUin,
     sender: { ...sender, role: isSelf ? 'self' : (isFriend ? 'friend' : 'unknown') }
@@ -114,7 +114,6 @@ function toRecallNotice(event, ctx) {
     post_type: 'notice',
     notice_type: 'friend_recall',
     user_id: num(event.peer_uin) || operator,
-    group_id: 0,
     message_id: messageId,
     time: num(event.time) || Math.floor(Date.now() / 1000),
     self_id: selfUin
@@ -146,8 +145,7 @@ function toRequestEvent(event) {
     return {
       ...base,
       request_type: 'friend',
-      group_id: 0,
-      req_type: num(event.req_type),
+        req_type: num(event.req_type),
       doubt: !!event.doubt
     };
   }
@@ -191,14 +189,17 @@ function heartbeatEvent(selfId, intervalMs, online) {
 // Group membership changes come from the bridge as their own event (the kernel
 // only ships them as gray tips inside a message). OneBot names them notices.
 function toMemberNotice(event) {
-  const left = event.action === 'quit';
+  const left = ['quit','kick'].includes(event.action);
+  const userId=num(event.user_uin);
+  const selfId=num(event.self_id);
+  const subType=left?(event.action==='kick'?(userId===selfId?'kick_me':'kick'):'leave'):(event.action==='invite'?'invite':'approve');
   return {
     post_type: 'notice',
     notice_type: left ? 'group_decrease' : 'group_increase',
-    sub_type: left ? 'leave' : 'approve',
+    sub_type: subType,
     group_id: num(event.group_id),
     user_id: num(event.user_uin) || 0,
-    operator_id: num(event.operator_uin) || 0,
+    operator_id: num(event.operator_uin) || (event.action==='quit'?userId:0),
     time: num(event.time) || Math.floor(Date.now() / 1000),
     self_id: num(event.self_id)
   };
@@ -222,6 +223,11 @@ function toOneBotEvents(event, ctx) {
   }
   if (event.type === 'group_member') {
     return [toMemberNotice(event)];
+  }
+  if(event.type==='group_admin')return [{post_type:'notice',notice_type:'group_admin',sub_type:event.action==='set_admin'?'set':'unset',group_id:num(event.group_id),user_id:num(event.user_uin),self_id:num(event.self_id),time:num(event.time)||Math.floor(Date.now()/1000)}];
+  if(event.type==='nudge') {
+    const result={post_type:'notice',notice_type:'notify',sub_type:'poke',time:num(event.time)||Math.floor(Date.now()/1000),self_id:num(event.self_id||ctx.store.self.uin),user_id:num(event.user_id),target_id:num(event.target_id)};
+    if(event.group_id)result.group_id=num(event.group_id);return [result];
   }
   if (event.type === 'offline') {
     return [{

@@ -7,7 +7,7 @@
 ## 怎么导入 Apifox
 
 1. Apifox 打开项目 → 项目设置 → 导入数据 → OpenAPI / Swagger；
-2. 选 `docs/api/onebot11.openapi.json`（OneBot v11，107 个动作）和 `docs/api/satori.openapi.json`（Satori，37 个方法）；
+2. 选 `docs/api/onebot11.openapi.json`（OneBot v11，119 个动作）和 `docs/api/satori.openapi.json`（Satori，37 个方法）；
 3. 按 `状态 · 已实现` / `状态 · 未实现` 两个标签筛选，就知道哪些能用；目录按协议面分组（`x-apifox-folder`）。
 
 - OneBot 地址：`http://127.0.0.1:3100`（副本实例）/ `http://127.0.0.1:3000`（默认），WS 事件 `ws://127.0.0.1:3101/`；
@@ -21,10 +21,10 @@
 
 | 协议面 | 可用 | 明确未实现 | 名字总数 |
 | --- | --- | --- | --- |
-| OneBot v11 | 73 | 34 | 107 |
+| OneBot v11 | 101 | 18 | 119 |
 | Satori | 30 | 7 | 37 |
 
-OneBot 的 79 个动作是「注册了 handler」的数量，其中 6 个 handler 只会返回拒绝（`get_essence_msg_list`、`get_group_essence`、`get_forward_msg`、`fetch_cookie`、`upload_private_file`、`get_group_file_url`），所以可用是 73。`get_group_notice` 算可用，但这个 QQ build 的公告列表内核读不到，实际调用常以 1400 拒绝；发/删公告可用。
+OneBot 的 79 个动作是「注册了 handler」的数量，其中 6 个 handler 只会返回拒绝（`get_essence_msg_list`、`get_group_essence`、`get_forward_msg`、`fetch_cookie`、`upload_private_file`、`get_group_file_url`），所以可用是 101。`get_group_notice` 算可用，但这个 QQ build 的公告列表内核读不到，实际调用常以 1400 拒绝；发/删公告可用。
 
 ## 写操作的两道闸
 
@@ -41,9 +41,9 @@ OneBot 的 79 个动作是「注册了 handler」的数量，其中 6 个 handle
 | 元信息 | `get_version_info` | ✅ 可用 | 实现信息 |
 | 元信息 | `get_login_info` | ✅ 可用 | 当前账号 |
 | 元信息 | `can_send_msg` | ✅ 可用 | 能否发消息 |
-| 元信息 | `can_send_image` | ✅ 可用 | 图片只接受本机已存在的文件路径（或收图事件里的 path），url / base64 会被拒绝。 |
+| 元信息 | `can_send_image` | ✅ 可用 | 图片支持本机路径、file://、base64://、data: 和 HTTP(S) 地址。 |
 | 元信息 | `can_send_record` | ✅ 可用 | 语音上传没做，这个查询会如实回答不可用。 |
-| 元信息 | `can_get_http_file` | ✅ 可用 | 本协议端不做媒体下载。 |
+| 元信息 | `can_get_http_file` | ✅ 可用 | 已观察消息文件与已列出的群文件通过 QQ 原生接口下载，上限 64 MiB，返回本地 HTTP 地址。 |
 | 元信息 | `can_handle_url_unsafe_tags` | ✅ 可用 | 是否处理 url 危险标签 |
 | 联系人 | `get_friend_list` | ✅ 可用 | 好友列表 |
 | 联系人 | `get_group_list` | ✅ 可用 | 群列表 |
@@ -56,12 +56,12 @@ OneBot 的 79 个动作是「注册了 handler」的数量，其中 6 个 handle
 | 联系人 | `set_friend_remark` | ✅ 可用 | 写操作，真机验过。 |
 | 联系人 | `delete_friend` | ✅ 可用 | 危险写操作，HANDBOOK 里列为只能手动触发。 |
 | 联系人 | `get_stranger_list` | ⚠️ 未实现 | QQNT 内核没有对应的陌生人列表调用。 |
-| 联系人 | `get_recent_groups` | ⚠️ 未实现 | QQNT 内核没有对应的最近群组调用。 |
-| 联系人 | `get_friend_profiles` | ⚠️ 未实现 | QQNT 内核没有对应的批量资料调用。 |
-| 消息 | `send_private_msg` | ✅ 可用 | 发送只支持 text / at / image（本机路径）；record、video、file、reply、face 等会在到达内核前被拒（retcode 1400）。 |
-| 消息 | `send_group_msg` | ✅ 可用 | 发送只支持 text / at / image（本机路径）。 |
-| 消息 | `send_msg` | ✅ 可用 | 发送只支持 text / at / image（本机路径）。 |
-| 消息 | `get_msg` | ✅ 可用 | 只能取本进程启动后见过的消息（内存缓存），不读 QQ 数据库。 |
+| 联系人 | `get_recent_groups` | ✅ 可用 | 从原生最近会话中过滤群组。 |
+| 联系人 | `get_friend_profiles` | ✅ 可用 | 组合用户资料查询，原生错误直接返回。 |
+| 消息 | `send_private_msg` | ✅ 可用 | 支持 text / at / image / file / reply / face；语音与视频仍明确拒绝。 |
+| 消息 | `send_group_msg` | ✅ 可用 | 支持 text / at / image / file / reply / face；图片与文件引用先解析为本地缓存。 |
+| 消息 | `send_msg` | ✅ 可用 | 支持 text / at / image / file / reply / face。 |
+| 消息 | `get_msg` | ✅ 可用 | 优先缓存，缺失时按持久会话及引用定位调用 QQ 原生接口精确读取；原生 64 位 id 应传字符串，过期内容返回失败。 |
 | 消息 | `get_group_msg_history` | ✅ 可用 | 只来自内存缓存，重启即空；不向 QQ 翻页。 |
 | 消息 | `get_friend_msg_history` | ✅ 可用 | 只来自内存缓存，重启即空。 |
 | 消息 | `delete_msg` | ✅ 可用 | 可撤回自己发的；别人的消息能否撤回由 QQ 权限决定。 |
@@ -72,22 +72,22 @@ OneBot 的 79 个动作是「注册了 handler」的数量，其中 6 个 handle
 | 消息 | `del_msg_reaction` | ✅ 可用 | 与 set_msg_reaction 同一限制。 |
 | 消息 | `set_essence_msg` | ✅ 可用 | 设为群精华 |
 | 消息 | `unset_essence_msg` | ✅ 可用 | 取消群精华 |
-| 消息 | `send_group_forward_msg` | ✅ 可用 | 转发由 QQ 内核复制原消息，不是本端重建节点；node 内容列表不支持。 |
+| 消息 | `send_group_forward_msg` | ✅ 可用 | 自定义节点先经 QQ 原生暂存会话准备，再生成合并记录；发送完成需要原生确认，超时表示投递结果未知。 |
 | 消息 | `send_private_forward_msg` | ✅ 可用 | 发送私聊合并转发 |
 | 消息 | `translate_enzh` | ✅ 可用 | 英译中 |
 | 消息 | `ocr_image` | ✅ 可用 | 走内核 OCR，真机需自行确认该 build 的返回。 |
 | 消息 | `image_ocr` | ✅ 可用 | 图片 OCR（ocr_image 别名） |
-| 消息 | `get_forward_msg` | ⚠️ 未实现 | 需要读本地消息数据库，本项目明确不读库。 |
-| 消息 | `get_forward_msg_single` | ⚠️ 未实现 | 需要读本地消息数据库，本项目明确不读库。 |
+| 消息 | `get_forward_msg` | ✅ 可用 | 通过 QQ 原生 getMultiMsg 读取并补齐图片。 |
+| 消息 | `get_forward_msg_single` | ✅ 可用 | get_forward_msg 的节点选择封装。 |
 | 消息 | `get_essence_msg_list` | ⚠️ 未实现 | 内核读不到精华列表（promise 不落地），只能走 qun.qq.com web api；设置/取消精华可用。 |
 | 消息 | `get_group_essence` | ⚠️ 未实现 | 同 get_essence_msg_list：列表读不到，设置/取消可用。 |
-| 消息 | `get_collection_list` | ⚠️ 未实现 | 需要读本地消息数据库，本项目明确不读库。 |
-| 消息 | `get_message_like` | ⚠️ 未实现 | 需要 OIDB 包，内核没有对应调用。 |
+| 消息 | `get_collection_list` | ✅ 可用 | 通过原生收藏服务读取，依赖当前 QQ build。 |
+| 消息 | `get_message_like` | ✅ 可用 | 通过原生接口读取，支持 cookie 翻页；原生失败保持错误。 |
 | 消息 | `get_ocr_languages` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
-| 消息 | `query_ocr` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
-| 消息 | `friend_poke` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
-| 消息 | `group_poke` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
-| 消息 | `poke` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
+| 消息 | `query_ocr` | ✅ 可用 | ocr_image 别名。 |
+| 消息 | `friend_poke` | ✅ 可用 | 调用 QQ 原生戳一戳接口。 |
+| 消息 | `group_poke` | ✅ 可用 | 戳群成员 |
+| 消息 | `poke` | ✅ 可用 | send_poke 别名。 |
 | 消息 | `send_dms_msg` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
 | 消息 | `send_gms_msg` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
 | 消息 | `push_msg` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
@@ -111,7 +111,7 @@ OneBot 的 79 个动作是「注册了 handler」的数量，其中 6 个 handle
 | 群管理 | `get_discussion` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
 | 群管理 | `get_forum` | ⚠️ 未实现 | QQNT 内核没有对应调用。 |
 | 群管理 | `get_group_honor_info` | ⚠️ 未实现 | 需要 OIDB 包。 |
-| 群管理 | `get_group_member_profile` | ⚠️ 未实现 | 需要 OIDB 包。 |
+| 群管理 | `get_group_member_profile` | ✅ 可用 | get_group_member_info 别名，不额外提供未实现的资料字段。 |
 | 群管理 | `send_group_sign` | ⚠️ 未实现 | 需要 OIDB 包。 |
 | 群管理 | `get_school_clockin` | ⚠️ 未实现 | 需要 qun.qq.com web api 与账号 cookie。 |
 | 群管理 | `get_banned_groups` | ⚠️ 未实现 | 需要 qun.qq.com web api 与账号 cookie。 |
@@ -128,9 +128,9 @@ OneBot 的 79 个动作是「注册了 handler」的数量，其中 6 个 handle
 | 请求与通知 | `set_group_announcement` | ✅ 可用 | 发群公告（别名） |
 | 请求与通知 | `del_group_notice` | ✅ 可用 | 删群公告 |
 | 请求与通知 | `delete_group_notice` | ✅ 可用 | 删群公告（别名） |
-| 请求与通知 | `get_online_clients` | ⚠️ 未实现 | 需要 qun.qq.com web api 与账号 cookie。 |
+| 请求与通知 | `get_online_clients` | ✅ 可用 | 通过原生多端服务读取，依赖当前 QQ build。 |
 | 请求与通知 | `get_risk_tips_info` | ⚠️ 未实现 | 需要 qun.qq.com web api 与账号 cookie。 |
-| 请求与通知 | `get_vip_info` | ⚠️ 未实现 | 需要 OIDB 包。 |
+| 请求与通知 | `get_vip_info` | ✅ 可用 | 通过原生资料服务读取，依赖当前 QQ build。 |
 | 群文件 | `get_group_file_list` | ✅ 可用 | 群文件列表 |
 | 群文件 | `get_group_file_count` | ✅ 可用 | 群文件数量 |
 | 群文件 | `del_group_file` | ✅ 可用 | 删群文件 |
@@ -138,12 +138,24 @@ OneBot 的 79 个动作是「注册了 handler」的数量，其中 6 个 handle
 | 群文件 | `delete_group_file_folder` | ✅ 可用 | 删群文件夹 |
 | 群文件 | `rename_group_file_folder` | ✅ 可用 | 重命名群文件夹 |
 | 群文件 | `move_group_file` | ✅ 可用 | 移动群文件 |
-| 群文件 | `upload_group_file` | ✅ 可用 | 文件由 QQ 客户端自己上传（落进账号的媒体树再交 fileElement），不走 Highway；file 必须是本机已存在的路径。 |
-| 群文件 | `upload_private_file` | ⚠️ 未实现 | 私聊文件路径还没有验证过；群文件上传可用。 |
-| 群文件 | `get_group_file_url` | ⚠️ 未实现 | 需要 OIDB 包，内核没有对应调用。 |
+| 群文件 | `upload_group_file` | ✅ 可用 | 文件由 QQ 原生客户端上传；支持本机路径及 file://、base64://、data:、HTTP(S) 引用，先解析至本地缓存。 |
+| 群文件 | `upload_private_file` | ✅ 可用 | 私聊发文件 |
+| 群文件 | `get_group_file_url` | ✅ 可用 | 群文件下载链接 |
 | 其它 | `send_like` | ✅ 可用 | 有频控，短时间内重复会被 QQ 拒绝。 |
-| 其它 | `set_qq_avatar` | ⚠️ 未实现 | 头像上传路径未验证。 |
+| 其它 | `set_qq_avatar` | ✅ 可用 | 走原生头像服务；修改前应确认目标账号。 |
 | 其它 | `fetch_cookie` | ⚠️ 未实现 | 本协议端明确不读账号 cookie——这是设计边界，不是没做。 |
+| 消息 | `get_msg_emoji_like` | ✅ 可用 | get_message_like 别名。 |
+| 消息 | `send_poke` | ✅ 可用 | 戳一戳 |
+| 联系人 | `get_recent_contact` | ✅ 可用 | 最近会话 |
+| 元信息 | `set_restart` | ✅ 可用 | 需要监督启动器，只重启协议端。 |
+| 消息 | `set_msg_emoji_like` | ✅ 可用 | 原生接口可能因会话或 QQ build 返回 65011，不报告虚假成功。 |
+| 消息 | `unset_msg_emoji_like` | ✅ 可用 | 撤销表情回应 |
+| 消息 | `set_group_reaction` | ✅ 可用 | 群消息表情回应 |
+| 群文件 | `get_group_root_files` | ✅ 可用 | 列出群文件根目录 |
+| 群文件 | `get_group_files_by_folder` | ✅ 可用 | 自动翻页，上限 100 页并检测重复游标。 |
+| 群文件 | `get_group_file_system_info` | ✅ 可用 | 群文件系统信息 |
+| 群文件 | `get_file` | ✅ 可用 | 原生下载，64 MiB 上限，返回本地文件及 URL。 |
+| 群文件 | `get_private_file_url` | ✅ 可用 | get_file 的 URL 封装。 |
 
 ## Satori
 

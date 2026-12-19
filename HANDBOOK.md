@@ -1,6 +1,6 @@
 # NegiQhook 开发手册（完整版）
 
-> 本仓库是精简发布版：只保留独立协议端 `qqproto/`、hook 的生产路径（`src/` 与 `scripts/`）以及 API 文档。离线测试、真机探针、示例 bot 和交接包不在这个仓库里；下文提到这些路径时，说的是完整开发树。
+> 本仓库包含独立协议端 `qqproto/`、hook 的生产路径（`src/` 与 `scripts/`）、API 文档及 `test/` 中的回归测试。下文提到的旧 `qqproto/test/`、真机探针、示例 bot 和交接包路径属于完整开发树，不随本仓库提供。当前测试命令见 [test/README.md](test/README.md)，新增行为与验证边界见 [协议与稳定性改动](docs/protocol-stability.md)。
 >
 > 第一次上手先看根目录的 `README.md`。
 

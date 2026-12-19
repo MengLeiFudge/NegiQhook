@@ -1,0 +1,3 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');const {sendNativeNudge}=require('../qqproto/lib/native-nudge');
+test('native poke uses decimal QQ numbers rather than NT uid strings',async()=>{let args;const service={sendNudge:async(...a)=>{args=a;return {result:0}}};await sendNativeNudge(service,{chatType:1,peerUid:'u_friend'},{user_id:10002,target_id:10001},{uin:10001});assert.deepEqual(args.slice(1),['10001','10002']);});
+test('native poke errors remain failures and malformed identities never reach QQ',async()=>{const service={sendNudge:async()=>({result:-1})};await assert.rejects(sendNativeNudge(service,{chatType:1},{user_id:10001},{}),/result=-1/);await assert.rejects(sendNativeNudge({}, {},{user_id:'u_foo'},{}),/positive/);});

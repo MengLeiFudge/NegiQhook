@@ -79,9 +79,15 @@ node scripts\headless_launch.js ^
   --ob-port 3100 --ob-ws-port 3101 ^
   --token testtoken123 ^
   --wait 300 %*
+set "QQ_START_EXIT=%ERRORLEVEL%"
 
 echo.
 echo  This console is gone, which means the stop output above already ran and
 echo  took the QQ instance and the endpoint with it. If the window was killed
 echo  instead of left, or --keep-on-exit was used, run qq_stop.bat to finish it.
 echo.
+if not "%QQ_START_EXIT%"=="0" (
+  echo  Startup failed with exit code %QQ_START_EXIT%. The error is above.
+  if not defined NEGIQ_NO_PAUSE pause
+)
+exit /b %QQ_START_EXIT%

@@ -14,6 +14,7 @@ const {
   str,
   num
 } = require('./segments');
+const { validFileName } = require('../../lib/file-source');
 const { toMessageEvent } = require('./events');
 
 // Retcodes follow NapCat's published table so clients that special-case them
@@ -102,7 +103,7 @@ function durationOf(params, fallback) {
 // result=120101005 with ERR_NOT_GROUP_ADMIN when the account is not an admin),
 // and the endpoint has to turn that into the retcode OneBot clients expect.
 const PERMISSION_PATTERN = /result=(5|120101005|120101042|120101046|120101102)\b|not.?group.?admin|no.?permission|insufficient|privilege|权限/i;
-const UNAVAILABLE_PATTERN = /not available on this qq build|no such method|unsupported/i;
+const UNAVAILABLE_PATTERN = /not available on this qq build|no such method|unsupported|supported for group messages only/i;
 const NOT_CACHED_PATTERN = /not in the bridge cache|no kernel sequence|is not cached|unknown message/i;
 
 function kernelRetcode(message) {
@@ -203,8 +204,27 @@ function createActions({ core, store, unique, logger }) {
     return segments;
   }
 
-  async function sendTo(target, segments) {
-    const result = await core.send(String(target), segments);
+  async function sendTo(target, segments, scene) {
+    if (scene === 'private' && String(target) !== str(store.self.uin) && !store.friendByUin(String(target))) {
+      await core.friends();
+    }
+    const channel = scene === 'group'
+      ? { scene, group_id: String(target), peer_uid: String(target) }
+      : scene === 'private'
+        ? { scene, user_id: String(target), peer_uid: String(target) === str(store.self.uin) ? str(store.self.uid) : str(store.friendByUin(String(target))?.uid) }
+        : await core.resolveChannel(String(target));
+    const expectedPeer = channel.scene === 'group' ? `2:${channel.group_id}`
+      : `1:${channel.peer_uid || channel.user_id}`;
+    const prepared = segments.map(segment => {
+      if (segment.type !== 'reply') return segment;
+      const record = resolveMessageId({ message_id: segment.data?.id });
+      const privateUinPeer = channel.scene === 'private' ? `1:${channel.user_id}` : '';
+      if (record.peerKey && record.peerKey !== expectedPeer && record.peerKey !== privateUinPeer) {
+        fail(RC.BAD_PARAM, 'reply belongs to a different conversation');
+      }
+      return { type: 'reply', data: { id: record.nativeId } };
+    });
+    const result = await core.send(String(target), prepared, channel);
     const peerKey = peerKeyFromSend(result.peer) ||
       (result.channel.scene === 'group'
         ? `2:${result.channel.group_id}`
@@ -230,7 +250,11 @@ function createActions({ core, store, unique, logger }) {
     if (record) return record;
     // Accept a native msgId directly: QQ ids are long decimal strings, the
     // table ids are small counters.
-    if (/^\d{13,}$/.test(raw)) return { peerKey: '', nativeId: raw };
+    if (/^\d{13,}$/.test(raw)) {
+      unique.load?.();
+      for(const saved of unique.byId?.values()||[])if(saved.nativeId===raw)return saved;
+      return {peerKey:'',nativeId:raw};
+    }
     fail(RC.NOT_FOUND, `unknown message_id: ${raw}`);
     return null;
   }
@@ -278,7 +302,7 @@ function createActions({ core, store, unique, logger }) {
     const record = resolveMessageId(params);
     const cached = store.message(record.nativeId) || {};
     const reactionValue = params && params.reaction;
-    const emojiId = str(pick(params, 'emoji_id', 'key', 'name') ||
+    const emojiId = str(pick(params, 'emoji_id', 'key', 'name', 'code') ||
       (reactionValue && (reactionValue.type !== undefined ? reactionValue.id : reactionValue)));
     if (!emojiId) fail(RC.BAD_PARAM, 'missing required parameter: emoji_id');
     return kernel('set_msg_reaction', {
@@ -318,21 +342,50 @@ function createActions({ core, store, unique, logger }) {
   }
 
   async function forward(params, targetKey) {
-    const ids = nodeIds(params);
-    if (!ids.length) fail(RC.BAD_PARAM, 'missing required parameter: messages or message_id');
-    const payload = { message_id: ids[0] };
-    if (ids.length > 1) payload.message_ids = ids;
-    if (targetKey === 'group_id') payload.group_id = String(required(params, 'group_id'));
-    else payload.user_id = String(required(params, 'user_id'));
-    const result = await kernel('forward_message', payload, 30000);
-    // The kernel does not always report the new message before forwardMsg
-    // answers; message_id is then 0 and only the outgoing event carries it.
+    const target = String(required(params, targetKey));
+    if (!/^[1-9]\d*$/.test(target)) fail(RC.BAD_PARAM, targetKey + ' must be a positive QQ identifier');
+    for (const option of ['summary', 'source', 'news', 'prompt', 'title']) {
+      if (params[option] !== undefined && params[option] !== '' && params[option] !== null) {
+        fail(RC.BAD_PARAM, 'custom merged-forward card option is unsupported: ' + option);
+      }
+    }
+    const input = pick(params, 'messages', 'nodes');
+    let nodes;
+    if (input !== undefined) {
+      if (!Array.isArray(input) || !input.length || input.length > 200) {
+        fail(RC.BAD_PARAM, 'merged forward needs between 1 and 200 nodes');
+      }
+      // Validate every node before downloading files or sending staging messages.
+      nodes = input.map((node, index) => {
+        const data = node && (node.data || node);
+        if (!data || (node.type && node.type !== 'node')) fail(RC.BAD_PARAM, 'invalid forward node ' + index);
+        const id = pick(data, 'id', 'message_id');
+        if (id !== undefined) return { message_id: resolveMessageId({message_id:id}).nativeId };
+        const content = pick(data, 'content', 'message');
+        if (content === undefined) fail(RC.BAD_PARAM, 'forward node ' + index + ' needs id or content');
+        const elements = parseMessage(content, false);
+        toBridgeSegments(elements);
+        return { elements, name: str(pick(data, 'name', 'nickname') || store.self.nick || 'QQ'),
+          user_id: str(pick(data, 'uin', 'user_id') || store.self.uin) };
+      });
+    } else {
+      nodes = nodeIds(params).map(id => ({message_id:id}));
+      if (!nodes.length) fail(RC.BAD_PARAM, 'merged forward needs messages, nodes or message_id');
+    }
+    const channel = targetKey === 'group_id'
+      ? {scene:'group',group_id:target,peer_uid:target}
+      : {scene:'private',user_id:target,peer_uid:target === str(store.self.uin) ? str(store.self.uid) : ''};
+    const prepared = [];
+    for (const node of nodes) prepared.push(node.elements
+      ? {...node,elements:await core.prepareSegments(node.elements, channel)} : node);
+    const result = await kernel('send_merged_forward', {
+      [targetKey]:target, peer_uid:channel.peer_uid || '', nodes:prepared
+    }, Math.min(300000, 45000 + nodes.length * 12000));
     const peerKey = peerKeyFromSend(result.to);
     return {
-      message_id: num(peerKey && result.message_id ?
-        unique.createUniqueMsgId(peerKey, result.message_id) : 0),
-      real_id: str(result.message_id),
-      forwarded: ids
+      message_id: num(peerKey && result.message_id ? unique.createUniqueMsgId(peerKey, result.message_id) : 0),
+      real_id: str(result.message_id), forward_id:str(result.forward_id),
+      staged_nodes: num(result.staged_nodes)
     };
   }
 
@@ -343,6 +396,9 @@ function createActions({ core, store, unique, logger }) {
       return { online, good: online, checker: online, app_initialized: true };
     },
     get_version_info: async () => ({
+      app_name: 'qqproto',
+      app_version: '1.0.0',
+      protocol_version: 'v11',
       ver: '1.0.0',
       implement: 'qqproto',
       product: 'qq-hook-poc',
@@ -369,7 +425,7 @@ function createActions({ core, store, unique, logger }) {
       can_send: false, reason: 'voice upload is not implemented by this endpoint', status: 'unavailable'
     }),
     can_get_http_file: async () => ({
-      can_get: false, reason: 'file download is not implemented by this endpoint', status: 'unavailable'
+      can_get: true, reason: '', status: 'available', detail:'observed QQ message files and listed group files up to 64 MB; local HTTP URL'
     }),
     can_handle_url_unsafe_tags: async () => ({
       can_handle: false, reason: 'not implemented by this endpoint', status: 'unavailable'
@@ -448,25 +504,32 @@ function createActions({ core, store, unique, logger }) {
 
     // -- messaging ----------------------------------------------------------
     send_private_msg: async (params) =>
-      sendTo(required(params, 'user_id'), toSendSegments(params)),
+      sendTo(required(params, 'user_id'), toSendSegments(params), 'private'),
     send_group_msg: async (params) =>
-      sendTo(required(params, 'group_id'), toSendSegments(params)),
+      sendTo(required(params, 'group_id'), toSendSegments(params), 'group'),
     send_msg: async (params) => {
       const type = str(pick(params, 'message_type')).toLowerCase();
       if (type === 'group' || (type === '' && pick(params, 'group_id') !== undefined)) {
-        return sendTo(required(params, 'group_id'), toSendSegments(params));
+        return sendTo(required(params, 'group_id'), toSendSegments(params), 'group');
       }
-      return sendTo(required(params, 'user_id'), toSendSegments(params));
+      return sendTo(required(params, 'user_id'), toSendSegments(params), 'private');
     },
     get_msg: async (params) => {
       const record = resolveMessageId(params);
-      const event = store.message(record.nativeId);
+      let event = store.message(record.nativeId);
+      if (!event) {
+        const peer=peerFromKey(record.peerKey);
+        const restored = await kernel('get_cached_message', { message_id: record.nativeId,chat_type:peer.chat_type,peer_uid:peer.peer_uid,reply_roots:record.replyRoot?[{...record.replyRoot,...peer}]:[] },10000);
+        event = restored.message;
+        if (event) store.applyEvent(event);
+      }
       if (!event) {
         fail(
           RC.NOT_FOUND,
-          `message ${record.nativeId} is not cached; only messages seen since this endpoint started are readable`
+          `message ${record.nativeId} is no longer available in QQ`
         );
       }
+      if (core.hydrateMessage) event = await core.hydrateMessage(event);
       return messageDto(event, ctx());
     },
     get_group_msg_history: async (params) => ({
@@ -565,6 +628,43 @@ function createActions({ core, store, unique, logger }) {
       kernel('get_group_detail', { group_id: required(params, 'group_id') }),
     get_group_level_info: (params) =>
       kernel('get_group_level_info', { group_id: required(params, 'group_id') }),
+
+    get_group_member_profile: params => actions.get_group_member_info(params),
+    set_qq_avatar: async params => {
+      const file=await core.images.resolve(str(required(params,'file')));
+      await kernel('set_self_avatar',{file},30000);return null;
+    },
+    get_vip_info: params => kernel('get_vip_info',{user_id:required(params,'user_id')}),
+    get_message_like: async params => {
+      const record=resolveMessageId(params);
+      return kernel('get_message_like',{message_id:record.nativeId,emoji_id:required(params,'emoji_id'),emoji_type:pick(params,'emoji_type'),cookie:pick(params,'cookie'),count:num(params.count)||20});
+    },
+    get_msg_emoji_like: params => actions.get_message_like(params),
+    get_forward_msg_single: async params => {
+      const merged=await actions.get_forward_msg(params);const index=num(params.index);
+      if(index<0||!Number.isInteger(index)||index>=merged.messages.length)fail(RC.BAD_PARAM,'forward node index out of range');return merged.messages[index];
+    },
+    get_group_honor_info: async (params) => {
+      const type=str(params.type||'all');if(!['all','talkative','performer','legend','strong_newbie','emotion'].includes(type))fail(RC.BAD_PARAM,'unknown honor type');
+      return kernel('get_group_honor_info',{group_id:required(params,'group_id'),type});
+    },
+    group_poke: params => kernel('send_nudge',{group_id:required(params,'group_id'),user_id:required(params,'user_id')}),
+    friend_poke: params => kernel('send_nudge',{user_id:required(params,'user_id'),target_id:pick(params,'target_id')}),
+    send_poke: params => params.group_id?actions.group_poke(params):actions.friend_poke(params),
+    poke: params => actions.send_poke(params),
+    get_online_clients: async params => kernel('get_online_clients',{}),
+    get_recent_contact: async params => (await kernel('get_recent_contacts',{count:Math.max(1,Math.min(num(params.count)||50,100))})).contacts,
+    get_recent_groups: async params => (await actions.get_recent_contact(params)).filter(c=>c.chat_type===2),
+    get_friend_profiles: async params => {
+      const ids=pick(params,'user_ids','user_id');const list=Array.isArray(ids)?ids:[ids];if(!list.length||list.length>100||list.some(x=>!x))fail(RC.BAD_PARAM,'user_ids needs 1..100 IDs');
+      const result=[];for(const id of list)result.push(await actions.get_stranger_info({user_id:id}));return result;
+    },
+    get_collection_list: async params => kernel('get_collection_list',{count:Math.max(1,Math.min(num(params.count)||20,100)),timestamp:str(params.timestamp||'0')}),
+    set_restart: async params => {
+      if(!core.restartEndpoint)fail(RC.BAD_PARAM,'endpoint restart requires its supervising launcher');
+      const delay=num(params.delay);if(delay<0||delay>60000)fail(RC.BAD_PARAM,'restart delay must be 0..60000 ms');
+      core.restartEndpoint(Math.max(1000,delay));return null;
+    },
 
     // -- requests ------------------------------------------------------------
     get_group_system_msg: async (params) => {
@@ -674,32 +774,41 @@ function createActions({ core, store, unique, logger }) {
     // -- message level -------------------------------------------------------
     set_msg_reaction: (params) => reaction(params, true),
     del_msg_reaction: (params) => reaction(params, false),
+    set_msg_emoji_like: (params) => reaction(params, boolParam(pick(params, 'set'), true)),
+    unset_msg_emoji_like: (params) => reaction(params, false),
+    set_group_reaction: (params) => reaction(params, boolParam(pick(params, 'is_add'), true)),
     set_essence_msg: (params) =>
       kernel('set_essence', essenceArgs(params, true)),
     unset_essence_msg: (params) =>
       kernel('set_essence', essenceArgs(params, false)),
-    // Reading the essence list is the one thing the kernel will not give us:
-    // fetchGroupEssenceList neither settles its promise nor pushes a known
-    // callback (measured on 9.9.36-53644), and NapCat gets the list from the
-    // qun.qq.com web api instead. Setting and clearing essence still works.
-    get_essence_msg_list: async () =>
-      fail(RC.BAD_PARAM,
-        'get_essence_msg_list is not implemented: the essence list needs the qun.qq.com web api, ' +
-        'while set_essence_msg / unset_essence_msg work through the kernel'),
-    get_group_essence: () => actions.get_essence_msg_list({}),
+    get_essence_msg_list: async (params) => {
+      const result=await kernel('get_essence_list',{group_id:required(params,'group_id'),page_start:num(params.page_start),page_limit:Math.max(1,Math.min(num(params.page_limit)||50,100))},30000);
+      return result.items;
+    },
+    get_group_essence: (params) => actions.get_essence_msg_list(params),
     send_like: (params) =>
       kernel('send_like', {
         user_id: required(params, 'user_id'),
         times: num(pick(params, 'times', 'count')) || 1,
         group_id: pick(params, 'group_id')
       }),
-    // A forward is QQ's own: the kernel copies the message rather than the
-    // endpoint rebuilding a node list, so get_forward_msg stays unread-only.
+    // Custom nodes are staged through the native client and read back through getMultiMsg.
     send_group_forward_msg: (params) => forward(params, 'group_id'),
     send_private_forward_msg: (params) => forward(params, 'user_id'),
-    get_forward_msg: async () =>
-      fail(RC.BAD_PARAM,
-        'get_forward_msg is not implemented: reading a merged forward needs the message database, which this endpoint never touches'),
+    get_forward_msg: async (params) => {
+      const raw=pick(params,'message_id');
+      let nativeId='';
+      if(raw!==undefined) nativeId=resolveMessageId({message_id:raw}).nativeId;
+      const result=await kernel('get_merged_forward',{message_id:nativeId,forward_id:str(pick(params,'forward_id','id'))},30000);
+      const messages=[];
+      for (const rawEvent of result.messages || []) {
+        const event = core.hydrateMessage ? await core.hydrateMessage(rawEvent) : rawEvent;
+        store.applyEvent(event);
+        const dto=messageDto(event,ctx());
+        messages.push({...dto,content:dto.message});
+      }
+      return {messages};
+    },
 
     // -- notices -------------------------------------------------------------
     send_group_notice: async (params) => {
@@ -766,6 +875,20 @@ function createActions({ core, store, unique, logger }) {
         sort_type: num(pick(params, 'sort_type')),
         sort_order: num(pick(params, 'sort_order'))
       }),
+    get_group_root_files: async params => actions.get_group_files_by_folder({...params,folder_id:'/'}),
+    get_group_files_by_folder: async params => {
+      const group=required(params,'group_id'),folder=required(params,'folder_id');
+      let start=0;const all=[],seen=new Set();
+      for(let page=0;page<100;page++) {
+        if(seen.has(start))throw new Error('group file pagination repeated an index');seen.add(start);
+        const result=await kernel('get_group_files',{group_id:group,folder_id:folder,start_index:start,count:100});
+        all.push(...result.files||[]);
+        if(result.is_end||!result.next_index)return {files:all.filter(x=>x.kind!=='folder'),folders:all.filter(x=>x.kind==='folder')};
+        start=result.next_index;
+      }
+      throw new Error('group file pagination exceeds 100 pages');
+    },
+    get_group_file_system_info: params => kernel('get_group_file_system_info',{group_id:required(params,'group_id')}),
     get_group_file_count: (params) =>
       kernel('get_group_file_count', { group_id: required(params, 'group_id') }),
     del_group_file: (params) =>
@@ -810,8 +933,8 @@ function createActions({ core, store, unique, logger }) {
       }
       const result = await kernel('upload_group_file', {
         group_id: required(params, 'group_id'),
-        file: str(required(params, 'file')),
-        name: str(pick(params, 'name')),
+        file: await core.files.resolve(str(required(params, 'file'))),
+        name: validFileName(str(pick(params, 'name'))),
         folder: str(pick(params, 'folder', 'folder_id'))
       }, 180000);
       return {
@@ -821,12 +944,21 @@ function createActions({ core, store, unique, logger }) {
         file_size: num(result.file_size)
       };
     },
-    upload_private_file: async () =>
-      fail(RC.BAD_PARAM,
-        'upload_private_file is not implemented: only the group file path has been verified so far'),
-    get_group_file_url: async () =>
-      fail(RC.BAD_PARAM,
-        'get_group_file_url is not implemented: it needs an OIDB packet rather than a kernel call'),
+    upload_private_file: async (params) => {
+      const name=validFileName(str(pick(params,'name')));
+      const file=await core.files.resolve(str(required(params,'file')));
+      const result=await kernel('upload_private_file',{user_id:required(params,'user_id'),peer_uid:str(params.user_id)===str(store.self.uin)?store.self.uid:undefined,file,name},180000);
+      const peerKey=peerKeyFromSend(result.to);
+      return {...result,real_id:str(result.message_id),message_id:peerKey&&result.message_id?unique.createUniqueMsgId(peerKey,result.message_id):0};
+    },
+    get_file: async (params) => {
+      const result=await kernel('get_file',{file_id:str(pick(params,'file_id','file','id')||required(params,'file_id')),group_id:pick(params,'group_id'),folder_id:params.folder_id,message_id:params.message_id?resolveMessageId(params).nativeId:undefined},45000);
+      return {...result,url:core.localFileUrl?core.localFileUrl(result.file):result.file};
+    },
+    get_group_file_url: async (params) => {
+      const result=await actions.get_file({...params,group_id:required(params,'group_id')});return {url:result.url};
+    },
+    get_private_file_url: async (params) => {const result=await actions.get_file(params);return {url:result.url};},
 
     // -- text tools ----------------------------------------------------------
     translate_enzh: async (params) => {
@@ -840,6 +972,7 @@ function createActions({ core, store, unique, logger }) {
     ocr_image: (params) =>
       kernel('ocr_image', { image: str(pick(params, 'image', 'file', 'url') || '') }, 30000),
     image_ocr: (params) => actions.ocr_image(params),
+    query_ocr: (params) => actions.ocr_image(params),
 
     fetch_cookie: async () =>
       fail(RC.BAD_PARAM, 'reading account cookies is out of scope for this endpoint')
@@ -848,35 +981,29 @@ function createActions({ core, store, unique, logger }) {
   return { actions, sendTo, toSendSegments };
 }
 
-// Names the wider OneBot ecosystem expects but this endpoint cannot serve,
-// either because the capability needs something the endpoint deliberately does
-// not do (message database, OIDB packets, qun.qq.com cookie requests, Highway
-// uploads) or because QQ's kernel has no equivalent call at all. Answering 1400
+// Names in the wider OneBot ecosystem with no completed native implementation. Answering 1400
 // with an explicit "not implemented" tells the user what is missing, which is
 // more useful than "unknown action".
 // Registered handlers that can never succeed on this build: they exist so the
 // name answers with a precise reason instead of "unknown action", but neither
 // the debug page nor the docs may count them as implemented.
 const REFUSED = [
-  'get_essence_msg_list', 'get_group_essence', 'get_forward_msg', 'fetch_cookie'
+  'get_group_honor_info', 'get_essence_msg_list', 'get_group_essence',
+  'fetch_cookie'
 ];
 
 const UNIMPLEMENTED = [
-  // needs an upload path that has not been verified yet
-  'upload_private_file', 'set_qq_avatar',
   // needs an OIDB packet
-  'get_group_file_url', 'get_group_honor_info', 'get_group_member_profile',
-  'send_group_sign', 'get_vip_info', 'get_message_like',
+  'send_group_sign',
   // needs the qun.qq.com web api with account cookies
-  'get_school_clockin', 'get_online_clients', 'get_risk_tips_info',
+  'get_school_clockin',  'get_risk_tips_info',
   'get_group_ignore_tip', 'get_banned_groups',
   // needs the local message database
-  'get_forward_msg_single', 'get_collection_list',
   // no kernel equivalent on QQNT
-  'friend_poke', 'group_poke', 'poke',
-  'get_ocr_languages', 'query_ocr', 'send_dms_msg', 'send_gms_msg', 'push_msg',
+
+  'get_ocr_languages', 'send_dms_msg', 'send_gms_msg', 'push_msg',
   'create_group', 'create_discuss', 'get_discussion', 'get_forum',
-  'get_stranger_list', 'get_recent_groups', 'get_friend_profiles'
+  'get_stranger_list',
 ];
 
 function handleAction(name, params, ctx) {

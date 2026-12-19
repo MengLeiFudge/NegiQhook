@@ -1,0 +1,9 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {createActions}=require('../qqproto/protocols/onebot11/actions');const {Store}=require('../qqproto/core/store');const {MessageUnique}=require('../qqproto/core/message-unique');
+test('get_msg restores only an observed bridge message after an endpoint restart',async()=>{
+ const store=new Store(),unique=new MessageUnique();store.setSelf({uin:10001});const id=unique.createUniqueMsgId('2:12345','7700889304421466889');let calls=0;
+ const event={type:'message',direction:'incoming',message_id:'7700889304421466889',chat_type:2,is_group:true,group_id:12345,time:1,sender:{uin:10002},elements:[{type:'text',data:{text:'7'}}]};
+ const core={async call(action,params){calls++;assert.equal(action,'get_cached_message');assert.equal(params.message_id,event.message_id);return {message:event};}};
+ const {actions}=createActions({core,store,unique,logger:{}});const msg=await actions.get_msg({message_id:id});assert.equal(msg.message_id,id);assert.equal(msg.message[0].data.text,'7');await actions.get_msg({message_id:id});assert.equal(calls,1);
+});
+
+test('final outgoing updates refresh native cache without replaying the same message',()=>{const vm=require('vm'),fs=require('fs'),source=fs.readFileSync('scripts/proto_bridge.js','utf8');const start=source.indexOf('  function handleOutgoing(raw) {'),end=source.indexOf('  function handleRecall',start);let cached,emits=0;const f=vm.runInNewContext('('+source.slice(start,end).trim()+')',{handleRecall:()=>false,handleNudge:()=>false,text:x=>String(x||''),normalizeRaw:r=>r,sentPeers:new Map(),emittedOutgoing:new Set(['id']),cacheEvent:e=>{cached=e},emit:()=>{emits++},counters:{},appendLog:()=>{}});f({message_id:'id',elements:[{type:'file',data:{file_uuid:'final'}}]});assert.equal(cached.elements[0].data.file_uuid,'final');assert.equal(emits,0);});

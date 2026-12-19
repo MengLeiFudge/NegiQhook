@@ -102,6 +102,7 @@ class ImageSource {
   async resolve(reference) {
     const raw = String(reference === undefined || reference === null ? '' : reference).trim();
     if (!raw) throw bad('image needs a file that exists on this machine');
+    if (raw.startsWith('/download?')) return this._download(new URL(raw,'https://multimedia.nt.qq.com.cn').href);
     if (/^file:/i.test(raw)) return this._fromFileUrl(raw);
     if (/^base64:\/\//i.test(raw)) return this._fromBase64(raw.replace(/^base64:\/\//i, ''));
     if (/^base64:/i.test(raw)) throw bad('image base64:// payload is malformed');
@@ -275,3 +276,18 @@ module.exports = {
   sniffImage,
   MAX_IMAGE_BYTES
 };
+
+// Inbound OneBot `file` is often an opaque MD5 name, while `path` can be
+// a stale QQ cache path. Resolve existing local bytes first, then a usable URL.
+function selectImageSource(data = {}) {
+  function existing(raw) {
+    if (!raw || /^(https?:|base64:|data:)/i.test(raw)) return false;
+    try { return fs.statSync(/^file:/i.test(raw) ? fileURLToPath(raw) : raw).isFile(); }
+    catch (_) { return false; }
+  }
+  const local = [data.path, data.file].find(existing);
+  if (local) return String(local);
+  if (/^(https?:|base64:|data:)/i.test(String(data.file || ''))) return String(data.file);
+  return String(data.url || data.base64 || data.file || data.path || '');
+}
+module.exports.selectImageSource = selectImageSource;

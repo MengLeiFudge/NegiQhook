@@ -49,6 +49,12 @@ class WsClientAdapter extends NetworkAdapter {
 
   async _connect() {
     if (this.stopping) return;
+    // The bridge connects asynchronously after an endpoint restart. A socket
+    // opened now would register Bot 0 in NoneBot for the entire connection.
+    if (!/^[1-9]\d{4,}$/.test(str(this.protocol.selfId))) {
+      this._scheduleReconnect();
+      return;
+    }
     const headers = {
       'X-Self-ID': str(this.protocol.selfId),
       'x-client-role': this.role === 'api' ? 'API' : this.role === 'event' ? 'Event' : 'Universal',

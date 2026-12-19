@@ -114,7 +114,7 @@
 
   .addwrap { position: relative; display: inline-block; }
   .addmenu {
-    position: absolute; right: 0; top: 36px; z-index: 30; width: 330px; background: var(--panel);
+    position: fixed; z-index: 35; width: 330px; max-width: calc(100vw - 16px); overflow-y: auto; background: var(--panel);
     border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 14px 34px rgba(0,0,0,.45); padding: 6px;
   }
   .addmenu button {
@@ -200,6 +200,7 @@
   </div>
 </div>
 
+<div id="addMenu" style="display:none"></div>
 <div id="modalRoot"></div>
 <div class="toast" id="toast"></div>
 
@@ -284,6 +285,7 @@ function showToast(text, kind) {
 
 // ------------------------------------------------------------------ render
 function render() {
+  closeAddMenu();
   const app = $('#app');
   if (!draft) {
     app.innerHTML = '<div class="empty">还没有读到配置：' +
@@ -392,7 +394,7 @@ function renderNetworksCard(byName) {
       <span class="grow"></span>
       <div class="addwrap">
         <button class="btn" id="addBtn">＋ 新增网络</button>
-        <div id="addMenu" style="display:none"></div>
+
       </div>
     </div>
     <div class="body">${cards}</div>
@@ -436,10 +438,34 @@ function maskToken(token) {
 }
 
 // ------------------------------------------------------------------ add menu
+function closeAddMenu() {
+  const menu = $('#addMenu');
+  if (menu) menu.style.display = 'none';
+  $('#addBtn')?.setAttribute('aria-expanded', 'false');
+}
+function positionAddMenu() {
+  const menu = $('#addMenu');
+  const button = $('#addBtn');
+  if (!menu || !button || menu.style.display === 'none') return;
+  const anchor = button.getBoundingClientRect();
+  const gap = 8;
+  const below = innerHeight - anchor.bottom - gap * 2;
+  const above = anchor.top - gap * 2;
+  const up = below < menu.scrollHeight && above > below;
+  menu.style.maxHeight = Math.max(32, up ? above : below) + 'px';
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = Math.max(gap, Math.min(anchor.right - rect.width, innerWidth - rect.width - gap)) + 'px';
+  menu.style.top = Math.max(gap, up ? anchor.top - rect.height - gap : anchor.bottom + gap) + 'px';
+}
+window.addEventListener('resize', positionAddMenu);
+window.addEventListener('scroll', positionAddMenu, true);
+document.addEventListener('click', event => {
+  if (!event.target.closest('#addBtn,#addMenu')) closeAddMenu();
+});
 function openAddMenu() {
   const menu = $('#addMenu');
   if (!menu) return;
-  if (menu.style.display !== 'none') { menu.style.display = 'none'; return; }
+  if (menu.style.display !== 'none') { closeAddMenu(); return; }
   menu.className = 'addmenu';
   menu.innerHTML = Object.keys(TYPE_META).map((type) => {
     const meta = TYPE_META[type];
@@ -447,6 +473,8 @@ function openAddMenu() {
       <div class="desc">${esc(meta.brief)}</div></button>`;
   }).join('');
   menu.style.display = 'block';
+  $('#addBtn')?.setAttribute('aria-expanded', 'true');
+  positionAddMenu();
 }
 
 function nextPort(base) {
@@ -636,7 +664,7 @@ document.addEventListener('click', (event) => {
   if (target.id === 'saveBtn') { save(); return; }
   if (target.id === 'reloadBtn') { reload(true); return; }
   if (target.dataset.add) {
-    $('#addMenu').style.display = 'none';
+    closeAddMenu();
     editing = { mode: 'new', index: -1, value: defaultNetwork(target.dataset.add) };
     renderModal();
     return;
@@ -709,6 +737,7 @@ $('#allowWrite').addEventListener('change', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeAddMenu();
   if (event.key === 'Escape' && editing) { editing = null; renderModal(); }
   if (event.key === 'Enter' && editing && (event.ctrlKey || event.metaKey)) { modalOk(); }
 });
